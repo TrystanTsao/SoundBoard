@@ -17,8 +17,8 @@ using NAudio.Wave;
 [assembly: AssemblyProduct("SoundBoard")]
 [assembly: AssemblyCompany("Tsao Zheng")]
 [assembly: AssemblyCopyright("Copyright © 2026 Tsao Zheng")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
+[assembly: AssemblyFileVersion("1.4.1.0")]
 
 namespace SoundBoardApp
 {
@@ -49,9 +49,10 @@ namespace SoundBoardApp
         }
     }
 
-    // ==================== 配色 ====================
-    // 深色“录音台”语义色：蓝＝操作/焦点，绿＝正在播放，琥珀＝限时，红＝停止。
-    // 所有用于文字的颜色都按各自实际底色校验过 WCAG 对比度（见 DESIGN.md）。
+    // ==================== 配色（深色 / 浅色，可运行时切换） ====================
+    // 语义色集中成一张表：每个键给深色与浅色两个值，切换主题只改这张表。
+    // 蓝＝操作/焦点，绿＝正在播放，琥珀＝限时，红＝停止。
+#pragma warning disable 649   // 字段由 Apply 通过反射赋值，编译器看不到
     internal static class Palette
     {
         private static Color H(int rgb)
@@ -59,54 +60,35 @@ namespace SoundBoardApp
             return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
         }
 
+        /// <summary>当前是否深色；只由 Apply 改写。</summary>
+        public static bool Dark = true;
+
+        private static readonly Dictionary<string, Color> darkMap = new Dictionary<string, Color>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Color> lightMap = new Dictionary<string, Color>(StringComparer.Ordinal);
+        private static Dictionary<string, Color> curMap;
+
         // —— 表面层次 ——
-        public static readonly Color Window       = H(0x111216); // 应用画布
-        public static readonly Color Chrome       = H(0x191A20); // 工具栏 / 侧栏
-        public static readonly Color HeaderBg     = Chrome;
-        public static readonly Color Sidebar      = H(0x191A20);
-        public static readonly Color CardBg       = H(0x1D1F26); // 列表与演奏垫卡片
-        public static readonly Color CardBg2      = H(0x1B1D24); // 演奏垫
-        public static readonly Color InputBg      = H(0x111217); // 输入 / 捕获框
-        public static readonly Color StatusBg     = Window;
-        public static readonly Color ListBg       = Window;
-        public static readonly Color RowAlt       = H(0x20222A);
-        public static readonly Color SidebarSel   = H(0x2A2E3A);
-        public static readonly Color RowHover     = H(0x252832);
-        public static readonly Color Sel          = H(0x173758);
-        public static readonly Color SelBorder    = H(0x2E6298);
-        public static readonly Color Playing      = H(0x123A29);
-        public static readonly Color PlayingBorder= H(0x2A9864);
-        public static readonly Color Slot         = H(0x272A34);
-        public static readonly Color SlotHover    = H(0x303441);
-        public static readonly Color SlotPressed  = H(0x20232C);
-        public static readonly Color SlotBorder   = H(0x383C4A);
+        public static Color Window, Chrome, HeaderBg, Sidebar, CardBg, CardBg2, InputBg, StatusBg, ListBg;
+        public static Color RowAlt, SidebarSel, RowHover, Sel, SelBorder, Playing, PlayingBorder;
+        public static Color Slot, SlotHover, SlotPressed, SlotBorder;
 
         // —— 内容层次 ——
-        public static readonly Color Text         = H(0xF5F5F7);
-        public static readonly Color Dim          = H(0xC3C5CF);
-        public static readonly Color Faint        = H(0xA2A5B3);
-        public static readonly Color IconMuted    = H(0x8D91A1);
-        public static readonly Color Border       = H(0x30333D);
-        public static readonly Color ControlBorder= H(0x444856);
-        public static readonly Color BadgeBg      = H(0x2C303B);
-        public static readonly Color BadgeBorder  = H(0x4A5060);
-        public static readonly Color BadgeText    = H(0xE6EBF5);
+        public static Color Text, Dim, Faint, IconMuted, Border, ControlBorder, BadgeBg, BadgeBorder, BadgeText;
 
         // —— 操作与状态 ——
-        public static readonly Color Accent       = H(0x0A84FF); // 焦点环 / 图标 / 填充指示
-        public static readonly Color AccentFill   = H(0x0A6ADA); // 白字可达 5.1:1
-        public static readonly Color AccentHover  = H(0x0B70DE); // 白字可达 4.8:1
-        public static readonly Color AccentPressed= H(0x085DBE);
-        public static readonly Color AccentText   = H(0x6CB8FF);
-        public static readonly Color AccentDim    = H(0x1D3B5E);
-        public static readonly Color PlayText     = H(0x45DF86);
-        public static readonly Color Warning      = H(0xFFC266);
-        public static readonly Color Danger       = H(0xFF6961);
-        public static readonly Color StopFill     = H(0xC9343C);
-        public static readonly Color StopFillHot  = H(0xD9424B);
-        public static readonly Color StopText     = H(0xFFE1DE);
-        public static readonly Color BtnHover     = H(0x2A2D38);
-        public static readonly Color BtnDown      = H(0x20232C);
+        public static Color Accent, AccentFill, AccentHover, AccentPressed, AccentText, AccentDim;
+        public static Color PlayText, Warning, Danger, StopFill, StopFillHot, StopText, BtnHover, BtnDown;
+
+        // —— 控件细节（原本写死在绘制代码里，现在也进表） ——
+        public static Color PrimaryBottom, PrimaryEdge, RingOnAccent, Divider, GroupRowBg;
+        public static Color PlayGlyphHover, PlayCircleOn, PlayCircleOff;
+        public static Color KeycapTop, KeycapTopHot, KeycapBottom, KeycapBottomHot, KeycapBg, KeycapSelBg;
+        public static Color EmptyCircle, TrackBg, ShadowStrong, ShadowSoft, TickText;
+        public static Color BtnTop, BtnTopHover, BtnBottom, BtnBottomHover, BtnBottomActive, BtnBorderHover;
+        public static Color WheelStopFill, WheelEmptyFill, WheelSeam, WheelHotEdge;
+        public static Color InputTop, InputBorderHover;
+        public static Color SwitchTrack, SwitchTrackHover, SwitchBorderOff;
+        public static Color BrandTop, BrandBottom, BrandEdge;
 
         public static readonly Color[] Tags = new Color[]
         {
@@ -119,6 +101,274 @@ namespace SoundBoardApp
             Color.FromArgb(146, 82, 58),
             Color.FromArgb(72, 108, 66)
         };
+
+        static Palette()
+        {
+            Apply(true);
+        }
+
+        public static void Apply(bool dark)
+        {
+            Dark = dark;
+            darkMap.Clear();
+            lightMap.Clear();
+            curMap = dark ? darkMap : lightMap;
+
+            // —— 表面层次 ——
+            Set("Window", 0x111216, 0xF2F2F7);
+            Set("Chrome", 0x191A20, 0xFFFFFF);
+            Set("HeaderBg", 0x191A20, 0xFFFFFF);
+            Set("Sidebar", 0x191A20, 0xF0F0F4);
+            Set("CardBg", 0x1D1F26, 0xFFFFFF);
+            Set("CardBg2", 0x1B1D24, 0xF7F7FA);
+            Set("InputBg", 0x111217, 0xFFFFFF);
+            Set("StatusBg", 0x111216, 0xF2F2F7);
+            Set("ListBg", 0x111216, 0xF2F2F7);
+            Set("RowAlt", 0x20222A, 0xF9F9FB);
+            Set("SidebarSel", 0x2A2E3A, 0xE3E3E9);
+            Set("RowHover", 0x252832, 0xF4F4F8);
+            Set("Sel", 0x173758, 0xDCEBFF);
+            Set("SelBorder", 0x2E6298, 0xA9CDF7);
+            Set("Playing", 0x123A29, 0xDDF6E6);
+            Set("PlayingBorder", 0x2A9864, 0x74CE9B);
+            Set("Slot", 0x272A34, 0xEFEFF4);
+            Set("SlotHover", 0x303441, 0xE6E6ED);
+            Set("SlotPressed", 0x20232C, 0xD9D9E1);
+            Set("SlotBorder", 0x383C4A, 0xD7D7DF);
+
+            // —— 内容层次 ——
+            Set("Text", 0xF5F5F7, 0x1C1C1E);
+            Set("Dim", 0xC3C5CF, 0x3C3C43);
+            Set("Faint", 0xA2A5B3, 0x6E6E73);
+            Set("IconMuted", 0x8D91A1, 0x8A8A8E);
+            Set("Border", 0x30333D, 0xDCDCE2);
+            Set("ControlBorder", 0x444856, 0xC9C9D2);
+            Set("BadgeBg", 0x2C303B, 0xF0F0F5);
+            Set("BadgeBorder", 0x4A5060, 0xD2D2DB);
+            Set("BadgeText", 0xE6EBF5, 0x3A3A3C);
+
+            // —— 操作与状态 ——
+            Set("Accent", 0x0A84FF, 0x007AFF);
+            Set("AccentFill", 0x0A6ADA, 0x0071E3);
+            Set("AccentHover", 0x0B70DE, 0x0063C6);
+            Set("AccentPressed", 0x085DBE, 0x0057AE);
+            Set("AccentText", 0x6CB8FF, 0x0A66D0);
+            Set("AccentDim", 0x1D3B5E, 0xD6E7FF);
+            Set("PlayText", 0x45DF86, 0x0F7B43);
+            Set("Warning", 0xFFC266, 0x9A5B00);
+            Set("Danger", 0xFF6961, 0xC1272D);
+            Set("StopFill", 0xC9343C, 0xD9363E);
+            Set("StopFillHot", 0xD9424B, 0xC22A32);
+            Set("StopText", 0xFFE1DE, 0xFFF3F2);
+            Set("BtnHover", 0x2A2D38, 0xEDEDF3);
+            Set("BtnDown", 0x20232C, 0xE1E1E8);
+
+            // —— 控件细节 ——
+            Set("PrimaryBottom", 0x0960C6, 0x0068D6);
+            Set("PrimaryEdge", Color.FromArgb(70, 255, 255, 255), Color.FromArgb(28, 0, 0, 0));
+            Set("RingOnAccent", Color.FromArgb(230, 255, 255, 255), Color.FromArgb(230, 255, 255, 255));
+            Set("Divider", 0x2E323D, 0xE6E6EC);
+            Set("GroupRowBg", 0x2A2D38, 0xF0F0F4);
+            Set("PlayGlyphHover", 0x6FEFA2, 0x0A6B3A);
+            Set("PlayCircleOn", 0x234E7C, 0xD6E7FF);
+            Set("PlayCircleOff", 0x2D313D, 0xE6E6EE);
+            Set("KeycapTop", 0x313644, 0xF2F2F7);
+            Set("KeycapTopHot", 0x3A4152, 0xF7F7FC);
+            Set("KeycapBottom", 0x262A36, 0xEBEBF1);
+            Set("KeycapBottomHot", 0x303748, 0xEFEFF5);
+            Set("KeycapBg", 0x252833, 0xF4F4F9);
+            Set("KeycapSelBg", 0x1D446C, 0xDCEBFF);
+            Set("EmptyCircle", 0x262A36, 0xEAEAF0);
+            Set("TrackBg", 0x383D4B, 0xE3E3E9);
+            Set("ShadowStrong", Color.FromArgb(95, 0, 0, 0), Color.FromArgb(38, 0, 0, 0));
+            Set("ShadowSoft", Color.FromArgb(70, 0, 0, 0), Color.FromArgb(30, 0, 0, 0));
+            Set("TickText", 0x565C6E, 0x86868B);
+            Set("BtnTop", 0x2B2F3B, 0xF5F5FA);
+            Set("BtnTopHover", 0x3A4050, 0xEAEAF0);
+            Set("BtnBottom", 0x232732, 0xE9E9EF);
+            Set("BtnBottomHover", 0x303544, 0xE0E0E8);
+            Set("BtnBottomActive", 0x1F232E, 0xDCDCE4);
+            Set("BtnBorderHover", 0x59647C, 0xBCBCC7);
+            Set("WheelStopFill", 0x3D1B21, 0xC8282E);
+            Set("WheelEmptyFill", 0x171920, 0xF1F1F6);
+            Set("WheelSeam", 0x333745, 0xFAFAFC);
+            Set("WheelHotEdge", Color.FromArgb(100, 255, 255, 255), Color.FromArgb(90, 0, 0, 0));
+            Set("InputTop", 0x13161E, 0xF6F6FB);
+            Set("InputBorderHover", 0x56627C, 0xB9B9C4);
+            Set("SwitchTrack", 0x3F4556, 0xACACB8);
+            Set("SwitchTrackHover", 0x4D5467, 0xBABAC6);
+            Set("SwitchBorderOff", 0x5F657A, 0xC4C4CE);
+            Set("BrandTop", 0x0A84FF, 0x0A84FF);
+            Set("BrandBottom", 0x4354EB, 0x4354EB);
+            Set("BrandEdge", Color.FromArgb(75, 255, 255, 255), Color.FromArgb(75, 255, 255, 255));
+        }
+
+        private static void Set(string key, int darkRgb, int lightRgb)
+        {
+            Set(key, H(darkRgb), H(lightRgb));
+        }
+
+        private static void Set(string key, Color darkColor, Color lightColor)
+        {
+            darkMap[key] = darkColor;
+            lightMap[key] = lightColor;
+            FieldInfo f = typeof(Palette).GetField(key, BindingFlags.Public | BindingFlags.Static);
+            if (f != null) f.SetValue(null, Dark ? darkColor : lightColor);
+        }
+
+        /// <summary>把一个颜色还原成语义键（找不到就返回 null）。</summary>
+        public static string NameOf(Color c)
+        {
+            int a = c.ToArgb();
+            if (curMap != null)
+            {
+                foreach (KeyValuePair<string, Color> kv in curMap)
+                    if (kv.Value.ToArgb() == a) return kv.Key;
+            }
+            return null;
+        }
+
+        /// <summary>按语义键取指定主题下的颜色。</summary>
+        public static Color ValueOf(string key, bool dark)
+        {
+            Color v;
+            Dictionary<string, Color> m = dark ? darkMap : lightMap;
+            if (m != null && key != null && m.TryGetValue(key, out v)) return v;
+            return Color.Empty;
+        }
+    }
+#pragma warning restore 649
+
+    // ==================== 主题 ====================
+    internal static class Theme
+    {
+        public const string DarkName = "dark";
+        public const string LightName = "light";
+        public const string SystemName = "system";
+
+        public static string Mode = DarkName;
+
+        // 界面构建前就要定好主题，所以直接读配置文件里的 TH 行
+        public static void ReadFrom(string path)
+        {
+            Mode = DarkName;
+            try
+            {
+                if (!File.Exists(path)) return;
+                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+                {
+                    if (line != null && line.StartsWith("TH\t"))
+                    {
+                        string v = line.Substring(3).Trim();
+                        if (v == DarkName || v == LightName || v == SystemName) Mode = v;
+                        return;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static bool SystemPrefersDark()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    if (k == null) return true;
+                    object v = k.GetValue("AppsUseLightTheme");
+                    if (v is int) return ((int)v) == 0;
+                    return true;
+                }
+            }
+            catch { return true; }
+        }
+
+        public static bool EffectiveDark
+        {
+            get
+            {
+                if (Mode == LightName) return false;
+                if (Mode == DarkName) return true;
+                return SystemPrefersDark();
+            }
+        }
+
+        public static void Apply()
+        {
+            Palette.Apply(EffectiveDark);
+        }
+
+        public static string DisplayName(string mode)
+        {
+            if (mode == LightName) return Lang.T("浅色", "Light");
+            if (mode == SystemName) return Lang.T("跟随系统", "System");
+            return Lang.T("深色", "Dark");
+        }
+    }
+
+    // ==================== 主题刷新 ====================
+    // 语义色变了以后，把已有窗体上“构造时定下颜色”的控件按语义键重新着色。
+    internal static class ThemeRefresh
+    {
+        private static readonly List<object[]> plan = new List<object[]>();
+
+        public static void All()
+        {
+            try
+            {
+                plan.Clear();
+                List<Form> forms = new List<Form>();
+                foreach (Form f in Application.OpenForms) forms.Add(f);
+                foreach (Form f in forms)
+                {
+                    if (f == null || f.IsDisposed) continue;
+                    Collect(f);
+                }
+
+                Theme.Apply();
+
+                for (int i = 0; i < plan.Count; i++)
+                {
+                    Control c = (Control)plan[i][0];
+                    string fk = (string)plan[i][1];
+                    string bk = (string)plan[i][2];
+                    if (c == null || c.IsDisposed) continue;
+                    try
+                    {
+                        if (fk != null)
+                        {
+                            Color v = Palette.ValueOf(fk, Palette.Dark);
+                            if (v != Color.Empty) c.ForeColor = v;
+                        }
+                        if (bk != null)
+                        {
+                            Color v = Palette.ValueOf(bk, Palette.Dark);
+                            if (v != Color.Empty) c.BackColor = v;
+                        }
+                    }
+                    catch { }
+                }
+
+                foreach (Form f in forms)
+                {
+                    if (f == null || f.IsDisposed) continue;
+                    try { DarkTitle.Apply(f.Handle); } catch { }
+                    f.Invalidate(true);
+                    f.Refresh();
+                }
+            }
+            catch { }
+            finally
+            {
+                plan.Clear();
+            }
+        }
+
+        private static void Collect(Control c)
+        {
+            plan.Add(new object[] { c, Palette.NameOf(c.ForeColor), Palette.NameOf(c.BackColor) });
+            foreach (Control child in c.Controls) Collect(child);
+        }
     }
 
     // ==================== 字体 ====================
@@ -865,9 +1115,9 @@ namespace SoundBoardApp
             if (Primary)
             {
                 Color top = active ? Palette.AccentPressed : (hover ? Palette.AccentHover : Palette.AccentFill);
-                Color bottom = active ? Palette.AccentPressed : (hover ? Palette.AccentFill : Color.FromArgb(255, 9, 96, 198));
+                Color bottom = active ? Palette.AccentPressed : (hover ? Palette.AccentFill : Palette.PrimaryBottom);
                 Gfx.FillRoundGradient(g, r, 10, top, bottom);
-                using (Pen edge = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
+                using (Pen edge = new Pen(Palette.PrimaryEdge, 1f))
                 using (GraphicsPath edgePath = Gfx.Round(new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), 10))
                     g.DrawPath(edge, edgePath);
                 fg = Color.White;
@@ -911,7 +1161,7 @@ namespace SoundBoardApp
             // 键盘焦点：始终可见的描边环，不只依赖鼠标悬停。
             if (Focused && ShowFocusCues && Enabled)
             {
-                Color ring = Primary ? Color.FromArgb(230, 255, 255, 255) : Palette.Accent;
+                Color ring = Primary ? Palette.RingOnAccent : Palette.Accent;
                 Gfx.StrokeRound(g, new Rectangle(3, 3, Width - 7, Height - 7), 8, ring, 1.6f);
             }
         }
@@ -1013,7 +1263,7 @@ namespace SoundBoardApp
         }
     }
 
-    // ==================== 深色标题栏 ====================
+    // ==================== 标题栏配色 ====================
     internal static class DarkTitle
     {
         [DllImport("dwmapi.dll")]
@@ -1023,7 +1273,7 @@ namespace SoundBoardApp
         {
             try
             {
-                int dark = 1;
+                int dark = Palette.Dark ? 1 : 0;   // 1 = 深色标题栏，0 = 浅色标题栏
                 if (DwmSetWindowAttribute(handle, 20, ref dark, 4) != 0)
                     DwmSetWindowAttribute(handle, 19, ref dark, 4);
             }
@@ -1160,7 +1410,7 @@ namespace SoundBoardApp
             g.Clear(Palette.Sidebar);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            using (Pen p = new Pen(Color.FromArgb(255, 40, 43, 52)))
+            using (Pen p = new Pen(Palette.Divider))
                 g.DrawLine(p, Width - 1, 0, Width - 1, Height);
 
             // 标题与新建按钮放在顶部，始终可见，不把关键操作藏在窗口底边。
@@ -1212,7 +1462,7 @@ namespace SoundBoardApp
                     TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                 int pillW = Math.Max(26, countSize.Width + 14);
                 Rectangle cp = new Rectangle(Width - 18 - pillW, top + (ItemH - 20) / 2, pillW, 20);
-                Gfx.FillRound(g, cp, 10, sel ? Palette.AccentDim : Color.FromArgb(255, 42, 45, 56));
+                Gfx.FillRound(g, cp, 10, sel ? Palette.AccentDim : Palette.GroupRowBg);
                 TextRenderer.DrawText(g, countText, Fonts.NumericSmall, cp, sel ? Palette.AccentText : Palette.Faint,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
@@ -1521,7 +1771,7 @@ namespace SoundBoardApp
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
             TextRenderer.DrawText(g, Lang.T("热键", "Hotkey"), Fonts.Caption, new Rectangle(rHot.X, 0, rHot.Width, HeadH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            using (Pen sep = new Pen(Color.FromArgb(255, 43, 46, 56)))
+            using (Pen sep = new Pen(Palette.Divider))
                 g.DrawLine(sep, 18, HeadH - 1, Width - 18, HeadH - 1);
 
             if (items.Count == 0)
@@ -1575,7 +1825,7 @@ namespace SoundBoardApp
                 bool playHover = hovered && !hotkeyHover;
                 if (playing)
                 {
-                    Color gf = playHover ? Color.FromArgb(255, 111, 239, 162) : Palette.PlayText;
+                    Color gf = playHover ? Palette.PlayGlyphHover : Palette.PlayText;
                     using (SolidBrush b = new SolidBrush(gf))
                         g.FillEllipse(b, circle);
                     using (SolidBrush b = new SolidBrush(Palette.Playing))
@@ -1591,11 +1841,11 @@ namespace SoundBoardApp
                     }
                     else if (sel)
                     {
-                        Gfx.FillRound(g, circle, 15, Color.FromArgb(255, 35, 78, 124));
+                        Gfx.FillRound(g, circle, 15, Palette.PlayCircleOn);
                     }
                     else
                     {
-                        Gfx.FillRound(g, circle, 15, Color.FromArgb(255, 45, 49, 61));
+                        Gfx.FillRound(g, circle, 15, Palette.PlayCircleOff);
                     }
                     DrawPlayGlyph(g, PlayCx + 1, cy, glyph);
                 }
@@ -1628,8 +1878,8 @@ namespace SoundBoardApp
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                     int bw = Math.Min(rHot.Width, hsz.Width + 20);
                     Rectangle br = new Rectangle(rHot.X, badgeY, bw, badgeH);
-                    Color topC = hotHover ? Color.FromArgb(255, 58, 65, 82) : Color.FromArgb(255, 49, 54, 68);
-                    Color bottomC = hotHover ? Color.FromArgb(255, 48, 55, 72) : Color.FromArgb(255, 38, 42, 54);
+                    Color topC = hotHover ? Palette.KeycapTopHot : Palette.KeycapTop;
+                    Color bottomC = hotHover ? Palette.KeycapBottomHot : Palette.KeycapBottom;
                     Gfx.FillRoundGradient(g, br, 7, topC, bottomC);
                     Gfx.StrokeRound(g, new Rectangle(br.X, br.Y, br.Width - 1, br.Height - 1), 7,
                         hotHover ? Palette.Accent : Palette.BadgeBorder, 1f);
@@ -1643,7 +1893,7 @@ namespace SoundBoardApp
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                     int bw = Math.Min(rHot.Width, hsz.Width + 20);
                     Rectangle br = new Rectangle(rHot.X, badgeY, bw, badgeH);
-                    Gfx.FillRound(g, br, 7, sel ? Color.FromArgb(255, 29, 68, 108) : Color.FromArgb(255, 37, 40, 51));
+                    Gfx.FillRound(g, br, 7, sel ? Palette.KeycapSelBg : Palette.KeycapBg);
                     using (Pen dash = new Pen(hotHover ? Palette.Accent : Palette.ControlBorder, 1f))
                     using (GraphicsPath path = Gfx.Round(br, 7))
                     {
@@ -1688,7 +1938,7 @@ namespace SoundBoardApp
             int cx = Width / 2;
             int cy = HeadH + Math.Max(70, (Height - HeadH) / 2 - 36);
             int r = 28;
-            Gfx.FillRound(g, new Rectangle(cx - r, cy - r, r * 2, r * 2), r, Color.FromArgb(255, 38, 42, 54));
+            Gfx.FillRound(g, new Rectangle(cx - r, cy - r, r * 2, r * 2), r, Palette.EmptyCircle);
 
             if (filtered)
             {
@@ -2099,331 +2349,6 @@ namespace SoundBoardApp
         }
     }
 
-    // ==================== 底部快捷触发演奏垫 ====================
-    internal class HotbarPanel : Control
-    {
-        private List<SoundItem> items = new List<SoundItem>();
-        private int hover = -1;
-        private int pressed = -1;
-        private int focusIndex = 0;
-        private int totalCount = 0;
-        private bool filtered = false;
-        private const int PadX = 12;
-        private const int TilesTop = 38;
-        private const int TopGap = 14;
-        private const int Gap = 8;
-        private const int MaxButtons = 8;
-
-        public event Action<SoundItem> PlayRequested;
-        public event Action<SoundItem> StopRequested;
-
-        public HotbarPanel()
-        {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint
-                | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
-            BackColor = Palette.Window;
-            Cursor = Cursors.Hand;
-            TabStop = true;
-            AccessibleRole = AccessibleRole.Grouping;
-            AccessibleName = Lang.T("快捷触发演奏垫", "Quick trigger deck");
-            AccessibleDescription = Lang.T("左右方向键选择音符卡片，回车播放，空格播放或停止正在播放的音效。", "Left and Right choose a sound pad, Enter plays, Space plays or stops the selected sound.");
-        }
-
-        public void SetItems(List<SoundItem> list)
-        {
-            SetItems(list, list != null ? list.Count : 0, false);
-        }
-
-        public void SetItems(List<SoundItem> list, int total, bool isFiltered)
-        {
-            totalCount = Math.Max(0, total);
-            filtered = isFiltered;
-            items = new List<SoundItem>();
-            if (list != null)
-                for (int i = 0; i < list.Count && i < MaxButtons; i++) items.Add(list[i]);
-            if (hover >= items.Count) hover = -1;
-            if (pressed >= items.Count) pressed = -1;
-            if (focusIndex >= items.Count) focusIndex = Math.Max(0, items.Count - 1);
-            AccessibleName = Lang.T("快捷触发演奏垫，共 ", "Quick trigger deck, ") + items.Count + Lang.T(" 个可演奏音效", " playable sounds");
-            Invalidate();
-        }
-
-        private Rectangle ButtonRect(int i)
-        {
-            int n = Math.Max(1, items.Count);
-            int avail = Width - PadX * 2 - Gap * (n - 1);
-            int w = avail / n;
-            if (w > 236) w = 236;
-            return new Rectangle(PadX + i * (w + Gap), TopGap + TilesTop, w, Height - TopGap - TilesTop - 12);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.Clear(Palette.Window);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            Rectangle card = new Rectangle(0, TopGap, Width - 1, Height - TopGap - 1);
-            Gfx.FillRound(g, card, 14, Palette.CardBg2);
-            Gfx.StrokeRound(g, card, 14, Palette.Border, 1f);
-
-            string caption = Lang.T("快捷触发", "Quick triggers");
-            TextRenderer.DrawText(g, caption, Fonts.CaptionStrong,
-                new Rectangle(20, TopGap + 10, 130, 24), Palette.Dim,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-
-            if (items.Count == 0)
-            {
-                string msg = filtered
-                    ? Lang.T("没有符合当前搜索的音效。", "No sounds match the current search.")
-                    : Lang.T("导入音效后，这里会出现可一键演奏的音符卡片。", "Your one-click sound pads will appear here after you import audio.");
-                TextRenderer.DrawText(g, msg, Fonts.Secondary,
-                    new Rectangle(20, TopGap + TilesTop, Width - 40, Height - TopGap - TilesTop - 12), Palette.Faint,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                return;
-            }
-
-            string hint = Lang.T("点击演奏 · 右键停止正在播放的音效", "Click to play · right-click a playing tile to stop it");
-            TextRenderer.DrawText(g, hint, Fonts.Caption,
-                new Rectangle(Math.Max(170, Width - 390), TopGap + 10, 370, 24), Palette.Faint,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-            if (totalCount > items.Count)
-            {
-                string more = "+" + (totalCount - items.Count);
-                Size cs = TextRenderer.MeasureText(g, caption, Fonts.CaptionStrong, new Size(4096, 128),
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-                Size ms = TextRenderer.MeasureText(g, more, Fonts.Keycap, new Size(512, 64),
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-                Rectangle mr = new Rectangle(20 + cs.Width + 12, TopGap + 12, Math.Max(30, ms.Width + 14), 20);
-                Gfx.FillRound(g, mr, 10, Palette.AccentDim);
-                TextRenderer.DrawText(g, more, Fonts.Keycap, mr, Palette.AccentText,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            }
-
-            for (int i = 0; i < items.Count; i++)
-            {
-                SoundItem it = items[i];
-                Rectangle r = ButtonRect(i);
-                if (r.Width < 44 || r.Height < 40) continue;
-
-                bool playing = AudioEngine.IsPlaying(it.Id);
-                bool hovered = (hover == i);
-                bool isDown = hovered && pressed == i;
-                Color top;
-                Color bottom;
-                Color edge;
-                if (playing)
-                {
-                    top = hovered ? Color.FromArgb(255, 27, 82, 58) : Color.FromArgb(255, 24, 74, 52);
-                    bottom = hovered ? Color.FromArgb(255, 19, 63, 45) : Palette.Playing;
-                    edge = hovered ? Palette.PlayText : Palette.PlayingBorder;
-                }
-                else if (isDown)
-                {
-                    top = Palette.SlotPressed;
-                    bottom = Palette.SlotPressed;
-                    edge = Palette.AccentFill;
-                }
-                else if (hovered)
-                {
-                    top = Palette.SlotHover;
-                    bottom = Color.FromArgb(255, 40, 44, 56);
-                    edge = Color.FromArgb(255, 77, 116, 168);
-                }
-                else
-                {
-                    top = Color.FromArgb(255, 45, 49, 61);
-                    bottom = Palette.Slot;
-                    edge = Palette.SlotBorder;
-                }
-
-                // 招牌细节：每张音符卡片有自己的声纹；播放时变为流动的绿色电平，减少动态时保持静态。
-                Gfx.FillRoundGradient(g, r, 12, top, bottom);
-                Gfx.StrokeRound(g, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), 12, edge, playing || hovered ? 1.3f : 1f);
-
-                int bars = Math.Min(15, Math.Max(7, (r.Width - 16) / 5));
-                int waveW = bars * 5 - 2;
-                int waveX = r.X + (r.Width - waveW) / 2;
-                int waveCy = r.Y + 21;
-                uint seed = (uint)(it.Id * 2654435761u);
-                string fold = it.Name ?? "";
-                for (int c = 0; c < fold.Length; c++) seed = seed * 31u + (uint)fold[c];
-                double now = Environment.TickCount / 1000.0;
-                Color waveColor = playing ? Palette.PlayText : (hovered ? Palette.Dim : Palette.IconMuted);
-                for (int b = 0; b < bars; b++)
-                {
-                    double envelope = 0.38 + 0.62 * Math.Sin(Math.PI * (b + 0.5) / bars);
-                    double shape = 0.52 + 0.48 * Math.Abs(Math.Sin((b + 1) * 0.83 + (seed % 11) * 0.41));
-                    double level = envelope * shape;
-                    if (playing && !UiPreferences.ReduceMotion)
-                    {
-                        double phase = (seed % 29) * 0.21;
-                        double speed = 5.6 + (seed % 5) * 0.32;
-                        level = level * (0.42 + 0.58 * Math.Abs(Math.Sin(now * speed + b * 0.92 + phase)));
-                    }
-                    int bh = Math.Max(4, Math.Min(18, (int)Math.Round(18.0 * level)));
-                    Color barColor = waveColor;
-                    if (playing && !UiPreferences.ReduceMotion)
-                    {
-                        double glow = 0.5 + 0.5 * Math.Abs(Math.Sin(now * 4.8 + b * 0.61 + seed));
-                        barColor = Color.FromArgb(255, (int)(69 + 36 * glow), 223, (int)(134 + 22 * glow));
-                    }
-                    Gfx.FillRound(g, new Rectangle(waveX + b * 5, waveCy - bh / 2, 3, bh), 1, barColor);
-                }
-
-                Rectangle nr = new Rectangle(r.X + 6, r.Y + 33, r.Width - 12, 22);
-                TextRenderer.DrawText(g, it.Name, Fonts.BodyStrong, nr, playing ? Palette.PlayText : Palette.Text,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
-                    | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-
-                // 键帽胶囊：已绑定热键显示真实键名，未绑定只留一个低权重占位。
-                string hk = HotkeyUtil.Format(it.Mods, it.Vk);
-                string label = hk.Length > 0 ? hk : "—";
-                Size ks = TextRenderer.MeasureText(g, label, Fonts.Keycap, new Size(512, 64),
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-                int kw = Math.Max(28, Math.Min(r.Width - 12, ks.Width + 14));
-                Rectangle kr = new Rectangle(r.X + (r.Width - kw) / 2, r.Bottom - 8 - 20, kw, 20);
-                Color keyBg = playing ? Color.FromArgb(255, 16, 55, 39) : (hovered ? Color.FromArgb(255, 35, 39, 51) : Color.FromArgb(255, 31, 34, 45));
-                Gfx.FillRound(g, kr, 6, keyBg);
-                Gfx.StrokeRound(g, new Rectangle(kr.X, kr.Y, kr.Width - 1, kr.Height - 1), 6,
-                    playing ? Palette.PlayingBorder : Palette.BadgeBorder, 1f);
-                TextRenderer.DrawText(g, label, Fonts.Keycap, kr, hk.Length > 0 ? (playing ? Palette.PlayText : Palette.BadgeText) : Palette.Faint,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-
-                if (Focused && ShowFocusCues && focusIndex == i)
-                    Gfx.StrokeRound(g, new Rectangle(r.X + 2, r.Y + 2, r.Width - 5, r.Height - 5), 10, Palette.Accent, 1.6f);
-            }
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            int h = HitTest(e.Location);
-            if (h != hover)
-            {
-                hover = h;
-                Invalidate();
-            }
-            base.OnMouseMove(e);
-        }
-
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            hover = -1;
-            pressed = -1;
-            Invalidate();
-            base.OnMouseLeave(e);
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                Focus();
-                int idx = HitTest(e.Location);
-                pressed = idx;
-                if (idx >= 0) focusIndex = idx;
-                Invalidate();
-            }
-            base.OnMouseDown(e);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            int idx = HitTest(e.Location);
-            // 右键点热栏按钮：正在响的直接停掉这一条
-            if (e.Button == MouseButtons.Right)
-            {
-                if (idx >= 0 && idx < items.Count && AudioEngine.IsPlaying(items[idx].Id)
-                    && StopRequested != null)
-                {
-                    StopRequested(items[idx]);
-                }
-                pressed = -1;
-                Invalidate();
-                base.OnMouseUp(e);
-                return;
-            }
-            if (idx >= 0 && idx == pressed && idx < items.Count)
-            {
-                focusIndex = idx;
-                if (PlayRequested != null) PlayRequested(items[idx]);
-            }
-            pressed = -1;
-            Invalidate();
-            base.OnMouseUp(e);
-        }
-
-        private int HitTest(Point p)
-        {
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (ButtonRect(i).Contains(p)) return i;
-            }
-            return -1;
-        }
-
-        protected override void OnGotFocus(EventArgs e)
-        {
-            if (items.Count > 0 && focusIndex < 0) focusIndex = 0;
-            Invalidate();
-            base.OnGotFocus(e);
-        }
-
-        protected override void OnLostFocus(EventArgs e)
-        {
-            pressed = -1;
-            Invalidate();
-            base.OnLostFocus(e);
-        }
-
-        protected override bool IsInputKey(Keys keyData)
-        {
-            Keys k = keyData & Keys.KeyCode;
-            if (k == Keys.Left || k == Keys.Right || k == Keys.Home || k == Keys.End) return true;
-            return base.IsInputKey(keyData);
-        }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (items.Count == 0) return;
-            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right)
-            {
-                focusIndex += e.KeyCode == Keys.Right ? 1 : -1;
-                if (focusIndex < 0) focusIndex = 0;
-                if (focusIndex >= items.Count) focusIndex = items.Count - 1;
-                Invalidate();
-                e.Handled = true;
-            }
-            else if (e.KeyCode == Keys.Home || e.KeyCode == Keys.End)
-            {
-                focusIndex = e.KeyCode == Keys.Home ? 0 : items.Count - 1;
-                Invalidate();
-                e.Handled = true;
-            }
-            else if (e.KeyCode == Keys.Enter)
-            {
-                if (focusIndex >= 0 && focusIndex < items.Count && PlayRequested != null)
-                    PlayRequested(items[focusIndex]);
-                e.Handled = true;
-            }
-            else if (e.KeyCode == Keys.Space)
-            {
-                if (focusIndex >= 0 && focusIndex < items.Count)
-                {
-                    SoundItem it = items[focusIndex];
-                    if (AudioEngine.IsPlaying(it.Id))
-                    {
-                        if (StopRequested != null) StopRequested(it);
-                    }
-                    else if (PlayRequested != null) PlayRequested(it);
-                }
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-        }
-    }
 
     // ==================== 音量滑块 ====================
     internal class VolumeSlider : Control
@@ -2502,7 +2427,7 @@ namespace SoundBoardApp
             if (span <= 0) return;
 
             // 细轨道 + 实心强调色已填充段 + 柔软白色圆钮；焦点/悬停都有独立反馈。
-            Gfx.FillRound(g, new Rectangle(left, cy - 2, span, 4), 2, Color.FromArgb(255, 56, 61, 75));
+            Gfx.FillRound(g, new Rectangle(left, cy - 2, span, 4), 2, Palette.TrackBg);
             int fillW = (int)(span * value / 100.0);
             if (fillW > 0) Gfx.FillRound(g, new Rectangle(left, cy - 2, fillW, 4), 2, Palette.Accent);
 
@@ -2511,7 +2436,7 @@ namespace SoundBoardApp
             if (Focused && ShowFocusCues)
                 using (Pen ring = new Pen(Palette.Accent, 1.6f))
                     g.DrawEllipse(ring, thumbX - radius - 3, cy - radius - 3, (radius + 3) * 2, (radius + 3) * 2);
-            using (SolidBrush shadow = new SolidBrush(Color.FromArgb(95, 0, 0, 0)))
+            using (SolidBrush shadow = new SolidBrush(Palette.ShadowStrong))
                 g.FillEllipse(shadow, thumbX - radius, cy - radius + 1, radius * 2, radius * 2);
             using (SolidBrush b = new SolidBrush(Palette.Text))
                 g.FillEllipse(b, thumbX - radius, cy - radius, radius * 2, radius * 2);
@@ -2522,7 +2447,7 @@ namespace SoundBoardApp
                 {
                     int tx = left + (int)Math.Round(span * i / (double)(TickCount - 1));
                     double tv = 100.0 * i / (TickCount - 1);
-                    Color tc = tv <= value + 0.5 ? Palette.AccentText : Color.FromArgb(255, 86, 92, 110);
+                    Color tc = tv <= value + 0.5 ? Palette.AccentText : Palette.TickText;
                     using (SolidBrush tb = new SolidBrush(tc))
                         g.FillEllipse(tb, tx - 1.5f, Height - 6f, 3f, 3f);
                 }
@@ -2646,26 +2571,26 @@ namespace SoundBoardApp
             if (Primary)
             {
                 Color top = active ? Palette.AccentPressed : (hover && Enabled ? Palette.AccentHover : Palette.AccentFill);
-                Color bottom = active ? Palette.AccentPressed : (hover && Enabled ? Palette.AccentFill : Color.FromArgb(255, 9, 96, 198));
+                Color bottom = active ? Palette.AccentPressed : (hover && Enabled ? Palette.AccentFill : Palette.PrimaryBottom);
                 if (!Enabled) { top = Palette.SlotPressed; bottom = Palette.Slot; }
                 Gfx.FillRoundGradient(g, r, 9, top, bottom);
                 fg = Enabled ? Color.White : Palette.Faint;
             }
             else
             {
-                Color top = active ? Palette.SlotPressed : (hover && Enabled ? Color.FromArgb(255, 58, 64, 80) : Color.FromArgb(255, 43, 47, 59));
-                Color bottom = active ? Color.FromArgb(255, 31, 35, 46) : (hover && Enabled ? Color.FromArgb(255, 48, 53, 68) : Color.FromArgb(255, 35, 39, 50));
+                Color top = active ? Palette.SlotPressed : (hover && Enabled ? Palette.BtnTopHover : Palette.BtnTop);
+                Color bottom = active ? Palette.BtnBottomActive : (hover && Enabled ? Palette.BtnBottomHover : Palette.BtnBottom);
                 if (!Enabled) { top = Palette.SlotPressed; bottom = Palette.SlotPressed; }
                 Gfx.FillRoundGradient(g, r, 9, top, bottom);
                 Gfx.StrokeRound(g, new Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1), 9,
-                    active ? Palette.AccentFill : (hover && Enabled ? Color.FromArgb(255, 89, 100, 124) : Palette.ControlBorder), 1f);
+                    active ? Palette.AccentFill : (hover && Enabled ? Palette.BtnBorderHover : Palette.ControlBorder), 1f);
                 fg = Enabled ? Palette.Text : Palette.Faint;
             }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(4, 0, Width - 8, Height), fg,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues && Enabled)
                 Gfx.StrokeRound(g, new Rectangle(3, 3, Width - 7, Height - 7), 7,
-                    Primary ? Color.FromArgb(230, 255, 255, 255) : Palette.Accent, 1.6f);
+                    Primary ? Palette.RingOnAccent : Palette.Accent, 1.6f);
         }
     }
 
@@ -3197,11 +3122,11 @@ namespace SoundBoardApp
                     bool isStop = (i == stopIndex);
                     bool hot = (i == current);
                     Color baseColor;
-                    if (isStop) baseColor = Color.FromArgb(255, 61, 27, 33);
-                    else if (it == null) baseColor = Color.FromArgb(255, 23, 25, 32);
+                    if (isStop) baseColor = Palette.WheelStopFill;
+                    else if (it == null) baseColor = Palette.WheelEmptyFill;
                     else baseColor = Palette.Slot;
                     Color fill = hot ? (isStop ? Palette.StopFill : Palette.AccentFill) : baseColor;
-                    Color edge = hot ? Color.FromArgb(100, 255, 255, 255) : Color.FromArgb(255, 51, 55, 69);
+                    Color edge = hot ? Palette.WheelHotEdge : Palette.WheelSeam;
 
                     using (GraphicsPath gp = Sector(cx, cy, R - 2f, Rin, a0 + 0.9f, step - 1.8f))
                     {
@@ -3314,8 +3239,8 @@ namespace SoundBoardApp
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(BackColor);
             Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
-            Gfx.FillRoundGradient(g, r, 9, Color.FromArgb(255, 19, 22, 30), Palette.InputBg);
-            Gfx.StrokeRound(g, r, 9, Capturing ? Palette.Accent : (hover ? Color.FromArgb(255, 86, 98, 124) : Palette.ControlBorder), Capturing ? 1.8f : 1f);
+            Gfx.FillRoundGradient(g, r, 9, Palette.InputTop, Palette.InputBg);
+            Gfx.StrokeRound(g, r, 9, Capturing ? Palette.Accent : (hover ? Palette.InputBorderHover : Palette.ControlBorder), Capturing ? 1.8f : 1f);
             string t = Capturing ? Lang.T("请按下一个键…", "Press a key…") : (Value == 0 ? Lang.T("未设置", "Not set") : HotkeyUtil.KeyName(Value));
             TextRenderer.DrawText(g, t, Fonts.InputValue, r, Capturing ? Palette.AccentText : (Value == 0 ? Palette.Faint : Palette.Text),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -3457,8 +3382,8 @@ namespace SoundBoardApp
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(BackColor);
             Rectangle r = new Rectangle(1, 1, Width - 3, Height - 3);
-            Gfx.FillRoundGradient(g, r, 9, Color.FromArgb(255, 19, 22, 30), Palette.InputBg);
-            Gfx.StrokeRound(g, r, 9, Capturing ? Palette.Accent : (hover ? Color.FromArgb(255, 86, 98, 124) : Palette.ControlBorder), Capturing ? 1.8f : 1f);
+            Gfx.FillRoundGradient(g, r, 9, Palette.InputTop, Palette.InputBg);
+            Gfx.StrokeRound(g, r, 9, Capturing ? Palette.Accent : (hover ? Palette.InputBorderHover : Palette.ControlBorder), Capturing ? 1.8f : 1f);
             string t = Capturing ? Lang.T("请按手柄上的键…", "Press a button on the gamepad…") : (Notice != "" ? Notice : XInput.ButtonName(Value));
             Color tc = Capturing ? Palette.AccentText : (Value == 0 ? Palette.Faint : (Notice != "" ? Palette.Warning : Palette.Text));
             TextRenderer.DrawText(g, t, Fonts.InputValue, r, tc,
@@ -3607,14 +3532,14 @@ namespace SoundBoardApp
             Rectangle tr = new Rectangle(2, (Height - trackH) / 2, trackW, trackH);
             Color track = isChecked
                 ? (down ? Palette.AccentPressed : (hover ? Palette.AccentHover : Palette.AccentFill))
-                : (down ? Palette.SlotPressed : (hover ? Color.FromArgb(255, 77, 84, 103) : Color.FromArgb(255, 63, 69, 86)));
+                : (down ? Palette.SlotPressed : (hover ? Palette.SwitchTrackHover : Palette.SwitchTrack));
             Gfx.FillRound(g, tr, trackH / 2, track);
-            if (!isChecked) Gfx.StrokeRound(g, tr, trackH / 2, Color.FromArgb(255, 95, 101, 122), 1f);
+            if (!isChecked) Gfx.StrokeRound(g, tr, trackH / 2, Palette.SwitchBorderOff, 1f);
 
             const int knob = 18;
             int knobX = isChecked ? tr.Right - knob - 3 : tr.X + 3;
             int knobY = tr.Y + (trackH - knob) / 2;
-            using (SolidBrush shadow = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
+            using (SolidBrush shadow = new SolidBrush(Palette.ShadowSoft))
                 g.FillEllipse(shadow, knobX, knobY + 1, knob, knob);
             using (SolidBrush b = new SolidBrush(Color.White))
                 g.FillEllipse(b, knobX, knobY, knob, knob);
@@ -3695,14 +3620,19 @@ namespace SoundBoardApp
         private DarkCheckBox chkTray;
         private DarkCheckBox chkTop;
         private DarkCheckBox chkWheelStop;
-        private SoftButton btnLang;
+        private SoftButton btnLangZh;
+        private SoftButton btnLangEn;
+        private SoftButton btnThemeDark;
+        private SoftButton btnThemeLight;
+        private SoftButton btnThemeAuto;
+        public string ThemeMode;
         private Label tipLine;
         private bool enChoice;
 
         private const int CardX = 24;
-        private const int CardW = 564;
+        private const int CardW = 612;
 
-        public SettingsForm(int wheelVk, int size, int opacity, int slots, bool wheelStop, bool autoStart, bool closeToTray, bool topMost, int padButton, bool padStickRight)
+        public SettingsForm(int wheelVk, int size, int opacity, int slots, bool wheelStop, bool autoStart, bool closeToTray, bool topMost, int padButton, bool padStickRight, string theme)
         {
             WheelVk = wheelVk;
             WheelSize = size;
@@ -3714,10 +3644,11 @@ namespace SoundBoardApp
             TopMostWindow = topMost;
             PadButton = padButton;
             PadStickRight = padStickRight;
+            ThemeMode = theme;
             enChoice = Lang.En;
 
             Text = Lang.T("设置", "Settings");
-            ClientSize = new Size(612, 674);
+            ClientSize = new Size(660, 700);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
@@ -3729,12 +3660,12 @@ namespace SoundBoardApp
             DoubleBuffered = true;
 
             // —— 轮盘分组 ——
-            Label secWheel = MakeLabel(Lang.T("轮盘", "Wheel"), 30, 16, 260, 24, Palette.Dim, Fonts.SecondaryStrong, Palette.Window);
-            Label secGeneral = MakeLabel(Lang.T("通用", "General"), 30, 438, 260, 24, Palette.Dim, Fonts.SecondaryStrong, Palette.Window);
+            Label secWheel = MakeLabel(Lang.T("轮盘", "Wheel"), 40, 16, 260, 24, Palette.Dim, Fonts.SecondaryStrong, Palette.Window);
+            Label secGeneral = MakeLabel(Lang.T("通用", "General"), 40, 438, 260, 24, Palette.Dim, Fonts.SecondaryStrong, Palette.Window);
 
-            Label l1 = MakeLabel(Lang.T("唤出键", "Wheel key"), 44, 56, 108, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            Label l1 = MakeLabel(Lang.T("唤出键", "Wheel key"), 40, 56, 104, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
             keyBox = new KeyCaptureBox();
-            keyBox.SetBounds(156, 56, 156, 38);
+            keyBox.SetBounds(152, 56, 180, 38);
             keyBox.Value = WheelVk;
             keyBox.Changed += delegate
             {
@@ -3742,7 +3673,7 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            SoftButton btnOff = MakeBtn(Lang.T("关闭轮盘", "Off"), 324, 56, 88, 38, false, Palette.CardBg);
+            SoftButton btnOff = MakeBtn(Lang.T("关闭轮盘", "Off"), 340, 56, 96, 38, false, Palette.CardBg);
             btnOff.AccessibleName = Lang.T("关闭轮盘", "Turn wheel off");
             btnOff.Click += delegate
             {
@@ -3753,19 +3684,19 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label escHint = MakeLabel(Lang.T("Esc 取消录制", "Esc cancels"), 420, 56, 140, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
+            Label escHint = MakeLabel(Lang.T("Esc 取消录制", "Esc cancels"), 444, 56, 176, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
             escHint.TextAlign = ContentAlignment.MiddleRight;
 
-            Label lPad = MakeLabel(Lang.T("手柄唤出键", "Gamepad key"), 44, 101, 112, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            Label lPad = MakeLabel(Lang.T("手柄唤出键", "Gamepad key"), 40, 101, 104, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
             padBox = new PadButtonBox();
-            padBox.SetBounds(156, 101, 156, 38);
+            padBox.SetBounds(152, 101, 180, 38);
             padBox.Value = PadButton;
             padBox.Changed += delegate
             {
                 PadButton = padBox.Value;
                 SetStatusLine();
             };
-            SoftButton btnPadOff = MakeBtn(Lang.T("关闭手柄", "Off"), 324, 101, 88, 38, false, Palette.CardBg);
+            SoftButton btnPadOff = MakeBtn(Lang.T("关闭手柄", "Off"), 340, 101, 96, 38, false, Palette.CardBg);
             btnPadOff.AccessibleName = Lang.T("关闭手柄", "Turn gamepad off");
             btnPadOff.Click += delegate
             {
@@ -3775,29 +3706,29 @@ namespace SoundBoardApp
                 PadButton = 0;
                 SetStatusLine();
             };
-            Label padHint = MakeLabel(Lang.T("可直接按手柄按键", "Press to assign"), 420, 101, 140, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
+            Label padHint = MakeLabel(Lang.T("可直接按手柄按键", "Press to assign"), 444, 101, 176, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
             padHint.TextAlign = ContentAlignment.MiddleRight;
 
-            Label lStick = MakeLabel(Lang.T("选格摇杆", "Select stick"), 44, 146, 108, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
-            btnStick = MakeBtn(PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick"), 156, 146, 156, 38, false, Palette.CardBg);
+            Label lStick = MakeLabel(Lang.T("选格摇杆", "Select stick"), 40, 146, 104, 38, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            btnStick = MakeBtn(PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick"), 152, 146, 180, 38, false, Palette.CardBg);
             btnStick.Click += delegate
             {
                 PadStickRight = !PadStickRight;
                 btnStick.Text = PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick");
                 SetStatusLine();
             };
-            Label stickHint = MakeLabel(Lang.T("点击切换左右摇杆", "Click to switch sticks"), 324, 146, 236, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
+            Label stickHint = MakeLabel(Lang.T("点击切换左右摇杆", "Click to switch sticks"), 340, 146, 280, 38, Palette.Faint, Fonts.Caption, Palette.CardBg);
 
-            Label l0 = MakeLabel(Lang.T("轮盘格数", "Wheel slots"), 44, 204, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            Label l0 = MakeLabel(Lang.T("轮盘格数", "Wheel slots"), 40, 204, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
             slotSlider = new VolumeSlider();
             slotSlider.BackColor = Palette.CardBg;
-            slotSlider.SetBounds(154, 204, 248, 36);
+            slotSlider.SetBounds(156, 204, 300, 36);
             slotSlider.SmallChange = 17;
             slotSlider.TickCount = 7;
             slotSlider.AccessibleName = Lang.T("轮盘格数", "Wheel slots");
             slotSlider.Value = SliderFromSlots(WheelSlots);
             slotSlider.AccessibleValueText = SlotsText(WheelSlots);
-            slotVal = MakeLabel(SlotsText(WheelSlots), 418, 204, 150, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
+            slotVal = MakeLabel(SlotsText(WheelSlots), 464, 204, 156, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
             slotSlider.ValueChanged += delegate
             {
                 WheelSlots = SlotsFromSlider(slotSlider.Value);
@@ -3806,15 +3737,15 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label l2 = MakeLabel(Lang.T("轮盘直径", "Wheel size"), 44, 243, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            Label l2 = MakeLabel(Lang.T("轮盘直径", "Wheel size"), 40, 243, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
             sizeSlider = new VolumeSlider();
             sizeSlider.BackColor = Palette.CardBg;
-            sizeSlider.SetBounds(154, 243, 248, 36);
+            sizeSlider.SetBounds(156, 243, 300, 36);
             sizeSlider.SmallChange = 1;
             sizeSlider.AccessibleName = Lang.T("轮盘直径", "Wheel size");
             sizeSlider.Value = SliderFromSize(WheelSize);
             sizeSlider.AccessibleValueText = WheelSize + " px";
-            sizeVal = MakeLabel(WheelSize + " px", 418, 243, 150, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
+            sizeVal = MakeLabel(WheelSize + " px", 464, 243, 156, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
             sizeSlider.ValueChanged += delegate
             {
                 WheelSize = SizeFromSlider(sizeSlider.Value);
@@ -3823,15 +3754,15 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label l3 = MakeLabel(Lang.T("不透明度", "Opacity"), 44, 282, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            Label l3 = MakeLabel(Lang.T("不透明度", "Opacity"), 40, 282, 108, 36, Palette.Dim, Fonts.Secondary, Palette.CardBg);
             opSlider = new VolumeSlider();
             opSlider.BackColor = Palette.CardBg;
-            opSlider.SetBounds(154, 282, 248, 36);
+            opSlider.SetBounds(156, 282, 300, 36);
             opSlider.SmallChange = 1;
             opSlider.AccessibleName = Lang.T("轮盘不透明度", "Wheel opacity");
             opSlider.Value = SliderFromOpacity(WheelOpacity);
             opSlider.AccessibleValueText = WheelOpacity + "%";
-            opVal = MakeLabel(WheelOpacity + "%", 418, 282, 150, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
+            opVal = MakeLabel(WheelOpacity + "%", 464, 282, 156, 36, Palette.AccentText, Fonts.SecondaryStrong, Palette.CardBg);
             opSlider.ValueChanged += delegate
             {
                 WheelOpacity = OpacityFromSlider(opSlider.Value);
@@ -3842,7 +3773,7 @@ namespace SoundBoardApp
 
             chkWheelStop = new DarkCheckBox();
             chkWheelStop.Text = Lang.T("「全停」占最后一格", "“Stop all” takes the last slot");
-            chkWheelStop.SetBounds(40, 328, 512, 32);
+            chkWheelStop.SetBounds(40, 328, 576, 32);
             chkWheelStop.BackColor = Palette.CardBg;
             chkWheelStop.Checked = WheelStop;
             chkWheelStop.Changed += delegate
@@ -3851,43 +3782,68 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            tipLine = MakeLabel("", 44, 382, 524, 40, Palette.Dim, Fonts.Caption, Palette.Window);
+            tipLine = MakeLabel("", 40, 380, 580, 46, Palette.Dim, Fonts.Caption, Palette.Window);
 
             // —— 通用分组 ——
             chkAuto = new DarkCheckBox();
             chkAuto.Text = Lang.T("开机自启", "Run at startup");
-            chkAuto.SetBounds(40, 475, 300, 32);
+            chkAuto.SetBounds(40, 470, 272, 32);
             chkAuto.BackColor = Palette.CardBg;
             chkAuto.Checked = AutoStart;
 
             chkTray = new DarkCheckBox();
             chkTray.Text = Lang.T("关闭时收起到托盘", "Close to tray");
-            chkTray.SetBounds(40, 513, 330, 32);
+            chkTray.SetBounds(40, 504, 272, 32);
             chkTray.BackColor = Palette.CardBg;
             chkTray.Checked = CloseToTray;
 
             chkTop = new DarkCheckBox();
             chkTop.Text = Lang.T("窗口置顶", "Always on top");
-            chkTop.SetBounds(40, 551, 330, 32);
+            chkTop.SetBounds(40, 538, 272, 32);
             chkTop.BackColor = Palette.CardBg;
             chkTop.Checked = TopMostWindow;
 
-            Label lblLang = MakeLabel(Lang.T("语言", "Language"), 366, 475, 86, 32, Palette.Dim, Fonts.Secondary, Palette.CardBg);
-            lblLang.TextAlign = ContentAlignment.MiddleRight;
-            btnLang = MakeBtn(enChoice ? "English" : "中文", 464, 475, 108, 32, false, Palette.CardBg);
-            btnLang.Click += delegate
+            // 右列：语言（两个按钮，选中那个变蓝）
+            Label lblLang = MakeLabel(Lang.T("语言", "Language"), 324, 470, 90, 32, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+            btnLangZh = MakeBtn("中文", 420, 470, 96, 32, !enChoice, Palette.CardBg);
+            btnLangZh.AccessibleName = Lang.T("中文界面", "Chinese interface");
+            btnLangZh.Click += delegate
             {
-                enChoice = !enChoice;
-                btnLang.Text = enChoice ? "English" : "中文";
+                enChoice = false;
+                UpdateLangButtons();
             };
-            Label langHint = MakeLabel(Lang.T("重启后生效", "Restart to apply"), 366, 511, 206, 32, Palette.Faint, Fonts.Caption, Palette.CardBg);
-            langHint.TextAlign = ContentAlignment.MiddleRight;
+            btnLangEn = MakeBtn("English", 520, 470, 100, 32, enChoice, Palette.CardBg);
+            btnLangEn.AccessibleName = Lang.T("英文界面", "English interface");
+            btnLangEn.Click += delegate
+            {
+                enChoice = true;
+                UpdateLangButtons();
+            };
+            Label langHint = MakeLabel(Lang.T("切换语言后需重启生效", "Restart to apply"), 40, 576, 272, 20, Palette.Faint, Fonts.Caption, Palette.CardBg);
 
-            SoftButton btnReset = MakeBtn(Lang.T("恢复默认", "Defaults"), 28, 612, 112, 38, false, Palette.Window);
+            // —— 主题（即时生效，不用重启） ——
+            Label lblTheme = MakeLabel(Lang.T("主题", "Theme"), 324, 538, 90, 32, Palette.Dim, Fonts.Secondary, Palette.CardBg);
+
+            btnThemeDark = MakeBtn(Lang.T("深色", "Dark"), 420, 538, 64, 32, false, Palette.CardBg);
+            btnThemeDark.AccessibleName = Lang.T("深色主题", "Dark theme");
+            btnThemeDark.Click += delegate { SetThemeChoice(Theme.DarkName); };
+
+            btnThemeLight = MakeBtn(Lang.T("浅色", "Light"), 488, 538, 64, 32, false, Palette.CardBg);
+            btnThemeLight.AccessibleName = Lang.T("浅色主题", "Light theme");
+            btnThemeLight.Click += delegate { SetThemeChoice(Theme.LightName); };
+
+            btnThemeAuto = MakeBtn(Lang.T("自动", "Auto"), 556, 538, 64, 32, false, Palette.CardBg);
+            btnThemeAuto.AccessibleName = Lang.T("跟随系统主题", "Follow system theme");
+            btnThemeAuto.Click += delegate { SetThemeChoice(Theme.SystemName); };
+
+            UpdateThemeButtons();
+            UpdateLangButtons();
+
+            SoftButton btnReset = MakeBtn(Lang.T("恢复默认", "Defaults"), 28, 638, 112, 38, false, Palette.Window);
             btnReset.Click += delegate { ResetDefaults(); };
-            SoftButton btnCancel = MakeBtn(Lang.T("取消", "Cancel"), 388, 612, 88, 38, false, Palette.Window);
+            SoftButton btnCancel = MakeBtn(Lang.T("取消", "Cancel"), 408, 638, 96, 38, false, Palette.Window);
             btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; };
-            SoftButton btnOk = MakeBtn(Lang.T("确定", "OK"), 488, 612, 96, 38, true, Palette.Window);
+            SoftButton btnOk = MakeBtn(Lang.T("确定", "OK"), 512, 638, 108, 38, true, Palette.Window);
             btnOk.Click += delegate { ApplyAndClose(); };
 
             Controls.Add(secWheel);
@@ -3918,8 +3874,13 @@ namespace SoundBoardApp
             Controls.Add(chkTray);
             Controls.Add(chkTop);
             Controls.Add(lblLang);
-            Controls.Add(btnLang);
+            Controls.Add(btnLangZh);
+            Controls.Add(btnLangEn);
             Controls.Add(langHint);
+            Controls.Add(lblTheme);
+            Controls.Add(btnThemeDark);
+            Controls.Add(btnThemeLight);
+            Controls.Add(btnThemeAuto);
             Controls.Add(btnReset);
             Controls.Add(btnCancel);
             Controls.Add(btnOk);
@@ -3936,10 +3897,14 @@ namespace SoundBoardApp
             chkAuto.TabIndex = 9;
             chkTray.TabIndex = 10;
             chkTop.TabIndex = 11;
-            btnLang.TabIndex = 12;
-            btnReset.TabIndex = 13;
-            btnCancel.TabIndex = 14;
-            btnOk.TabIndex = 15;
+            btnLangZh.TabIndex = 12;
+            btnLangEn.TabIndex = 13;
+            btnThemeDark.TabIndex = 14;
+            btnThemeLight.TabIndex = 15;
+            btnThemeAuto.TabIndex = 16;
+            btnReset.TabIndex = 17;
+            btnCancel.TabIndex = 18;
+            btnOk.TabIndex = 19;
             AcceptButton = btnOk;
             CancelButton = btnCancel;
 
@@ -3952,9 +3917,40 @@ namespace SoundBoardApp
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             DrawCard(g, new Rectangle(CardX, 44, CardW, 330));
-            DrawCard(g, new Rectangle(CardX, 462, CardW, 134));
-            using (Pen divider = new Pen(Color.FromArgb(255, 49, 53, 66)))
-                g.DrawLine(divider, 44, 195, 568, 195);
+            DrawCard(g, new Rectangle(CardX, 462, CardW, 156));
+            using (Pen divider = new Pen(Palette.Divider))
+                g.DrawLine(divider, 40, 195, 620, 195);
+        }
+
+        // 主题：点了就立刻换（三个按钮里选中的那个会变成蓝色实心）
+        private void SetThemeChoice(string mode)
+        {
+            ThemeMode = mode;
+            Theme.Mode = mode;
+            ThemeRefresh.All();
+            MainForm mf = Owner as MainForm;
+            if (mf != null) mf.OnThemeChanged();
+            UpdateThemeButtons();
+        }
+
+        private void UpdateThemeButtons()
+        {
+            if (btnThemeDark == null) return;
+            btnThemeDark.Primary = (ThemeMode == Theme.DarkName);
+            btnThemeLight.Primary = (ThemeMode == Theme.LightName);
+            btnThemeAuto.Primary = (ThemeMode == Theme.SystemName);
+            btnThemeDark.Invalidate();
+            btnThemeLight.Invalidate();
+            btnThemeAuto.Invalidate();
+        }
+
+        private void UpdateLangButtons()
+        {
+            if (btnLangZh == null) return;
+            btnLangZh.Primary = !enChoice;
+            btnLangEn.Primary = enChoice;
+            btnLangZh.Invalidate();
+            btnLangEn.Invalidate();
         }
 
         private static void DrawCard(Graphics g, Rectangle r)
@@ -3990,7 +3986,11 @@ namespace SoundBoardApp
             chkTop.Checked = false;
             chkWheelStop.Checked = true;
             enChoice = false;
-            btnLang.Text = "中文";
+            UpdateLangButtons();
+            ThemeMode = Theme.DarkName;
+            Theme.Mode = ThemeMode;
+            ThemeRefresh.All();
+            UpdateThemeButtons();
             SetStatusLine();
         }
 
@@ -4163,7 +4163,6 @@ namespace SoundBoardApp
 
         private GroupSidebar sidebar;
         private SoundListBox soundList;
-        private HotbarPanel hotbar;
         private Panel statusBar;
         private Label statusLeft;
         private Label statusRight;
@@ -4200,11 +4199,14 @@ namespace SoundBoardApp
         private bool padStickRight = false;              // false = 左摇杆，true = 右摇杆
         private System.Windows.Forms.Timer padTimer;
         private const int PAD_STICK_DEAD = 11000;        // 摇杆死区（约 1/3 行程）
+        private int themeTicks;                          // 跟随系统时用来控制检查频率
 
         public MainForm()
         {
             configPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "soundboard.cfg");
             Lang.En = Lang.ReadFrom(configPath);
+            Theme.ReadFrom(configPath);   // 深色 / 浅色 / 跟随系统：界面构建前就要定下来
+            Theme.Apply();
             Text = Lang.T("音效板 · SoundBoard", "SoundBoard");
             ClientSize = new Size(1120, 720);
             MinimumSize = new Size(960, 640);
@@ -4326,13 +4328,7 @@ namespace SoundBoardApp
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try
-            {
-                int dark = 1;
-                if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0)
-                    DwmSetWindowAttribute(Handle, 19, ref dark, 4);
-            }
-            catch { }
+            DarkTitle.Apply(Handle);
         }
 
         private void BuildUi()
@@ -4354,11 +4350,6 @@ namespace SoundBoardApp
             sidebar.RenameRequested += delegate(string g) { RenameGroup(g); };
             sidebar.DeleteRequested += delegate(string g) { DeleteGroup(g); };
 
-            hotbar = new HotbarPanel();
-            hotbar.Dock = DockStyle.Bottom;
-            hotbar.Height = 148;
-            hotbar.PlayRequested += delegate(SoundItem it) { PlayItem(it); };
-            hotbar.StopRequested += delegate(SoundItem it) { StopItem(it); };
 
             soundList = new SoundListBox();
             soundList.Dock = DockStyle.Fill;
@@ -4373,7 +4364,6 @@ namespace SoundBoardApp
             right.BackColor = Palette.Window;
             right.Padding = new Padding(18, 16, 18, 14);
             right.Controls.Add(soundList);
-            right.Controls.Add(hotbar);
 
             main.Controls.Add(right);
             main.Controls.Add(sidebar);
@@ -4384,7 +4374,7 @@ namespace SoundBoardApp
             statusBar.BackColor = Palette.StatusBg;
             statusBar.Paint += delegate(object s, PaintEventArgs e)
             {
-                using (Pen p = new Pen(Color.FromArgb(255, 45, 48, 59)))
+                using (Pen p = new Pen(Palette.Divider))
                     e.Graphics.DrawLine(p, 0, 0, statusBar.Width, 0);
             };
 
@@ -4435,7 +4425,6 @@ namespace SoundBoardApp
             {
                 AudioEngine.StopAll();
                 soundList.Invalidate();
-                hotbar.Invalidate();
                 SetStatus(Lang.T("已停止全部正在播放的音效", "Stopped all playing sounds"));
             };
             header.Controls.Add(btnStop);
@@ -4586,8 +4575,8 @@ namespace SoundBoardApp
             }
             else
             {
-                Gfx.FillRoundGradient(g, logo, 9, Color.FromArgb(255, 10, 132, 255), Color.FromArgb(255, 67, 84, 235));
-                using (Pen edge = new Pen(Color.FromArgb(75, 255, 255, 255), 1f))
+                Gfx.FillRoundGradient(g, logo, 9, Palette.BrandTop, Palette.BrandBottom);
+                using (Pen edge = new Pen(Palette.BrandEdge, 1f))
                 using (GraphicsPath path = Gfx.Round(logo, 9))
                     g.DrawPath(edge, path);
                 int[] heights = new int[] { 6, 11, 18, 13, 7 };
@@ -4599,7 +4588,7 @@ namespace SoundBoardApp
             if (header.ClientSize.Width >= 1060)
                 TextRenderer.DrawText(g, "SoundBoard", Fonts.AppTitle, new Rectangle(56, 0, 140, header.Height), Palette.Text,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-            using (Pen p = new Pen(Color.FromArgb(255, 45, 48, 59)))
+            using (Pen p = new Pen(Palette.Divider))
                 g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         }
 
@@ -4673,15 +4662,29 @@ namespace SoundBoardApp
         {
             // 先处理播放时长限制（窗口藏在托盘里也要生效）
             AudioEngine.CheckLimits();
+
+            // 跟随系统：系统深浅色变了就跟着换（约 1.5 秒看一眼注册表）
+            if (Theme.Mode == Theme.SystemName)
+            {
+                themeTicks++;
+                if (themeTicks >= 19)
+                {
+                    themeTicks = 0;
+                    if (Theme.SystemPrefersDark() != Palette.Dark)
+                    {
+                        ThemeRefresh.All();
+                        OnThemeChanged();
+                    }
+                }
+            }
+
             if (!Visible) return;
 
-            // 播放状态变化时重绘；正在播放且系统允许动画时，让演奏垫的电平持续流动。
+            // 播放状态变化时重绘列表（播放/停止按钮切换）
             bool changed = false;
-            bool anyPlaying = false;
             foreach (SoundItem it in items)
             {
                 bool now = AudioEngine.IsPlaying(it.Id);
-                if (now) anyPlaying = true;
                 bool before;
                 if (!playState.TryGetValue(it.Id, out before) || before != now)
                 {
@@ -4692,11 +4695,6 @@ namespace SoundBoardApp
             if (changed)
             {
                 soundList.Invalidate();
-                hotbar.Invalidate();
-            }
-            else if (anyPlaying && !UiPreferences.ReduceMotion)
-            {
-                hotbar.Invalidate();
             }
 
             // 后台补时长（每次一个，避免卡顿）
@@ -4730,7 +4728,6 @@ namespace SoundBoardApp
             bool activeFilter = filterText.Length > 0;
             soundList.Filtered = activeFilter;
             soundList.SetItems(shown);
-            hotbar.SetItems(shown, shown.Count, activeFilter);
             RefreshGroupsOnly();
         }
 
@@ -4810,6 +4807,14 @@ namespace SoundBoardApp
             ToolStripMenuItem miExit = new ToolStripMenuItem(Lang.T("退出", "Exit"));
             miExit.Click += delegate { ExitApp(); };
             trayMenu.Items.Add(miExit);
+
+            DarkMenu.Apply(trayMenu);   // 托盘菜单跟着当前主题走
+        }
+
+        // 主题换了：托盘菜单是常驻的，得按新配色重画一遍
+        public void OnThemeChanged()
+        {
+            RebuildTrayMenu();
         }
 
         private void HideToTray()
@@ -5102,7 +5107,6 @@ namespace SoundBoardApp
                 string extra = it.LimitSeconds > 0 ? Lang.T("（只播前 ", " (first ") + it.LimitSeconds + Lang.T(" 秒）", " s)") : "";
                 SetStatus(Lang.T("▶ 正在播放：", "▶ Playing: ") + it.Name + extra);
                 soundList.Invalidate();
-                hotbar.Invalidate();
             }
             else SetStatus(Lang.T("播放失败：", "Playback failed: ") + it.Name + Lang.T("（格式不被系统支持，建议先转成 mp3）", " (format not supported by the system; convert it to mp3 first)"));
         }
@@ -5119,7 +5123,6 @@ namespace SoundBoardApp
             playState[it.Id] = false;
             SetStatus(Lang.T("■ 已停止：", "■ Stopped: ") + it.Name + Lang.T("（其它正在响的音效不受影响）", " (other playing sounds are unaffected)"));
             soundList.Invalidate();
-            hotbar.Invalidate();
         }
 
         // ---------------- 轮盘 ----------------
@@ -5259,7 +5262,6 @@ namespace SoundBoardApp
             {
                 AudioEngine.StopAll();
                 soundList.Invalidate();
-                hotbar.Invalidate();
                 SetStatus(Lang.T("轮盘：已停止全部正在播放的音效", "Wheel: stopped all playing sounds"));
             }
             else if (emptySlot) SetStatus(Lang.T("轮盘：这一格还没有安排音效（右键音效 →「轮盘位置」可指定）", "Wheel: this slot has no sound (right-click a sound → “Wheel slot”)"));
@@ -5384,10 +5386,12 @@ namespace SoundBoardApp
         private void ShowSettings()
         {
             bool autoNow = IsAutoStart();
-            SettingsForm dlg = new SettingsForm(wheelVk, wheelSize, wheelOpacity, wheelSlots, wheelStop, autoNow, closeToTray, TopMost, padButton, padStickRight);
+            string themeBefore = Theme.Mode;
+            SettingsForm dlg = new SettingsForm(wheelVk, wheelSize, wheelOpacity, wheelSlots, wheelStop, autoNow, closeToTray, TopMost, padButton, padStickRight, Theme.Mode);
             DialogResult r = dlg.ShowDialog(this);
             if (r == DialogResult.OK)
             {
+                Theme.Mode = dlg.ThemeMode;
                 wheelVk = dlg.WheelVk;
                 wheelKeyHeld = false;
                 wheelSize = dlg.WheelSize;
@@ -5414,6 +5418,12 @@ namespace SoundBoardApp
                         + (wheelStop ? "" : Lang.T("（不放全停）", " (no stop-all slot)")) + Lang.T("，直径 ", ", size ")
                         + wheelSize + Lang.T(" px，不透明度 ", " px, opacity ") + wheelOpacity + "%；" + padMsg;
                 SetStatus(msg + (closeToTray ? Lang.T("；点关闭收起到托盘", "; close button minimizes to tray") : Lang.T("；点关闭直接退出", "; close button exits")));
+            }
+            else
+            {
+                // 点「取消」：主题回到打开设置之前的样子
+                Theme.Mode = themeBefore;
+                ThemeRefresh.All();
             }
             dlg.Dispose();
         }
@@ -5569,6 +5579,7 @@ namespace SoundBoardApp
                 lines.Add("PS\t" + (padStickRight ? "1" : "0"));
                 lines.Add("WT\t" + (wheelStop ? "1" : "0"));
                 lines.Add("LG\t" + (Lang.En ? "en" : "cn"));
+                lines.Add("TH\t" + Theme.Mode);
                 StringBuilder gline = new StringBuilder("G");
                 foreach (string g in groupList) gline.Append("\t" + B64(g));
                 lines.Add(gline.ToString());
