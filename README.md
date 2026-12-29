@@ -80,4 +80,4 @@ csc /target:winexe /optimize+ /codepage:65001 `
 
 ## 许可证
 
-暂未指定。如果要开源，建议补一份 MIT。
+[MIT](LICENSE) © 2026 TrystanTsao

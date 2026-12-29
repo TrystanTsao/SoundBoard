@@ -80,4 +80,4 @@ The full manual (Chinese, 14 sections, including wheel and gamepad troubleshooti
 
 ## License
 
-Not specified yet. If you plan to open-source it, adding an MIT license is the easy choice.
+[MIT](LICENSE) © 2026 TrystanTsao
