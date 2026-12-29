@@ -4,7 +4,7 @@
 
 A tiny desktop soundboard: a dark studio-deck UI, a single portable exe, no installer. Pin your sounds to global hotkeys and fire them with one key — it keeps working while a game, voice chat or streaming software is in the foreground.
 
-![Main window](screenshots/main.png)
+![Main window](screenshots/main_en.png)
 
 ## Features
 
@@ -24,21 +24,21 @@ A tiny desktop soundboard: a dark studio-deck UI, a single portable exe, no inst
 
 Hold the wheel key, move into a slice, then release to play (the blue slice is ready to play; the red slice silences every sound):
 
-![Radial wheel](screenshots/wheel.png)
+![Radial wheel](screenshots/wheel_en.png)
 
 Every setting lives in one place:
 
-![Settings](screenshots/settings.png)
+![Settings](screenshots/settings_en.png)
 
 The interface switches between Chinese and English (Settings → Language, then restart):
 
-![English UI](screenshots/main_en.png)
+![Chinese UI](screenshots/main.png)
 
-![English settings](screenshots/settings_en.png)
+![Chinese settings](screenshots/settings.png)
 
 While a sound is playing, its play button turns into a stop button, the selected row stays blue, and the matching trigger tile lights up with animated green levels. If Windows animations are disabled, the bars stay still:
 
-![Playing state](screenshots/main_playing.png)
+![Playing state](screenshots/main_playing_en.png)
 
 ## Quick start
 
