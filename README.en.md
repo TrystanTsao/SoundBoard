@@ -91,11 +91,11 @@ csc /target:winexe /optimize+ /codepage:65001 `
 
 ## Config and data
 
-- Groups, sound paths, hotkeys, play-time limits and wheel settings are stored in `soundboard.cfg` next to the exe
+- Groups, sound paths, hotkeys, play-time limits, wheel settings, UI language and theme are stored in `soundboard.cfg` next to the exe
 - To move to another machine, carry that file along (the audio paths must still be valid)
 - **Do not commit `soundboard.cfg`** — it contains your local file paths
 
-The full manual (Chinese, 14 sections, including wheel and gamepad troubleshooting) is in [`使用说明.txt`](使用说明.txt).
+The full manual (Chinese, 13 sections, including theme/language in the settings panel plus wheel and gamepad troubleshooting) is in [`使用说明.txt`](使用说明.txt).
 
 ## License
 
