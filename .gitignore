@@ -1,0 +1,10 @@
+# 本机配置与构建中间产物，不要提交
+soundboard.cfg
+app.ico
+
+# 编译中间产物
+bin/
+obj/
+*.pdb
+*.suo
+*.user
