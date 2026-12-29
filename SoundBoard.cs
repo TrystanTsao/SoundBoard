@@ -11,6 +11,15 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using NAudio.Wave;
 
+// ==================== 版本信息（文件属性里能看到） ====================
+[assembly: AssemblyTitle("SoundBoard")]
+[assembly: AssemblyDescription("Portable Windows soundboard: global hotkeys, groups, radial wheel, gamepad support")]
+[assembly: AssemblyProduct("SoundBoard")]
+[assembly: AssemblyCompany("Tsao Zheng")]
+[assembly: AssemblyCopyright("Copyright © 2026 Tsao Zheng")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
+
 namespace SoundBoardApp
 {
     // ==================== 语言 ====================
@@ -2736,7 +2745,7 @@ namespace SoundBoardApp
                 btnStick.Text = PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick");
                 SetStatusLine();
             };
-            Label stickHint = MakeLabel(Lang.T("摇杆推到哪格就选哪格", "Push the stick toward a slot to select it"), 292, 112, 230, 24, Palette.Faint, 8.5F, false);
+            Label stickHint = MakeLabel(Lang.T("推摇杆选格", "Push stick to select"), 292, 112, 230, 24, Palette.Faint, 8.5F, false);
 
             Label l0 = MakeLabel(Lang.T("轮盘格数", "Wheel slots"), 24, 154, 100, 24, Palette.Dim, 9.5F, false);
             slotSlider = new VolumeSlider();
@@ -2778,7 +2787,7 @@ namespace SoundBoardApp
             };
 
             chkWheelStop = new DarkCheckBox();
-            chkWheelStop.Text = Lang.T("把「全停」放进轮盘最后一格（关掉就全部格子都给音效）", "Put “Stop all” in the last slot (turn off to give every slot to a sound)");
+            chkWheelStop.Text = Lang.T("「全停」占最后一格", "“Stop all” in last slot");
             chkWheelStop.SetBounds(24, 266, 480, 26);
             chkWheelStop.Checked = WheelStop;
             chkWheelStop.Changed += delegate
@@ -2795,17 +2804,17 @@ namespace SoundBoardApp
             Label secGen = MakeLabel(Lang.T("常规", "General"), 24, 368, 200, 22, Palette.Text, 11F, true);
 
             chkAuto = new DarkCheckBox();
-            chkAuto.Text = Lang.T("开机自启（登录 Windows 后自动启动音效板）", "Run at startup (launch SoundBoard when you sign in to Windows)");
+            chkAuto.Text = Lang.T("开机自启", "Run at startup");
             chkAuto.SetBounds(24, 396, 460, 26);
             chkAuto.Checked = AutoStart;
 
             chkTray = new DarkCheckBox();
-            chkTray.Text = Lang.T("点右上角关闭按钮时收起到托盘，不退出程序", "Minimize to tray when the close button is clicked instead of exiting");
+            chkTray.Text = Lang.T("关闭时收起到托盘", "Close to tray");
             chkTray.SetBounds(24, 426, 460, 26);
             chkTray.Checked = CloseToTray;
 
             chkTop = new DarkCheckBox();
-            chkTop.Text = Lang.T("窗口置顶，一直浮在其它窗口上面", "Keep the window always on top");
+            chkTop.Text = Lang.T("窗口置顶", "Always on top");
             chkTop.SetBounds(24, 456, 460, 26);
             chkTop.Checked = TopMostWindow;
 
@@ -2895,19 +2904,18 @@ namespace SoundBoardApp
         {
             if (tipLine == null) return;
             string slotsDesc = WheelStop
-                ? ((WheelSlots - 1) + Lang.T(" 个音效格 + 末格「全停」", " sounds + “Stop all”"))
-                : (WheelSlots + Lang.T(" 个音效格，不放全停", " sound slots, no “Stop all”"));
+                ? ((WheelSlots - 1) + Lang.T(" 音效格 + 全停", " sounds + Stop all"))
+                : (WheelSlots + Lang.T(" 音效格", " slots"));
             if (WheelVk == 0)
-                tipLine.Text = Lang.T("轮盘已关闭。想用时把它设成 Alt 或 CapsLock 等不常用的键。", "Wheel is off. Set it to a rarely used key such as Alt or CapsLock to use it.");
+                tipLine.Text = Lang.T("轮盘已关闭，设一个键即可开启。", "Wheel off — set a key to turn it on.");
             else if (PadButton == 0)
-                tipLine.Text = Lang.T("轮盘：长按 ", "Wheel: hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出，", " to open, ") + WheelSlots + Lang.T(" 格 —— ", " slots — ")
-                    + slotsDesc + Lang.T("。手柄已关闭，想用就点「手柄键」按一个键。", ". Gamepad off; click “Gamepad button”. ")
-                    + Lang.T("哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。", "Set slots via right-click “Wheel slot”.");
+                tipLine.Text = Lang.T("长按 ", "Hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出 · ", " · ") + slotsDesc
+                    + Lang.T(" · 手柄关闭 · 右键「轮盘位置」指定格子", " · gamepad off · right-click “Wheel slot” to place sounds");
             else
-                tipLine.Text = Lang.T("轮盘：长按 ", "Wheel: hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出，", " to open, ") + WheelSlots + Lang.T(" 格 —— ", " slots — ")
-                    + slotsDesc + Lang.T("；手柄按住 ", "; hold ")
-                    + XInput.ButtonName(PadButton) + Lang.T("、用", " + ") + (PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick")) + Lang.T("选格。", " to select. ")
-                    + Lang.T("哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。", "Set slots via right-click “Wheel slot”.");
+                tipLine.Text = Lang.T("长按 ", "Hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出 · ", " · ") + slotsDesc
+                    + Lang.T(" · 手柄 ", " · gamepad ")
+                    + XInput.ButtonName(PadButton) + " + " + (PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick")) + Lang.T("选格", " to select")
+                    + Lang.T(" · 右键「轮盘位置」指定格子", " · right-click “Wheel slot” to place sounds");
         }
 
         private static int SlotsClamp(int s)
@@ -2945,7 +2953,7 @@ namespace SoundBoardApp
             if (enChoice != Lang.En)
             {
                 MessageBox.Show(this,
-                    Lang.T("语言已切换，重启程序后生效。", "Language changed. Restart the app to apply it."),
+                    Lang.T("已切换，重启后生效。", "Restart to apply."),
                     Lang.T("设置", "Settings"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Lang.En = enChoice;
             }
