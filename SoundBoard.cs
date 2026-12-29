@@ -13,6 +13,33 @@ using NAudio.Wave;
 
 namespace SoundBoardApp
 {
+    // ==================== 语言 ====================
+    internal static class Lang
+    {
+        public static bool En = false;
+
+        public static string T(string cn, string en)
+        {
+            return En ? en : cn;
+        }
+
+        // 启动时先从配置文件读出语言，界面构建前就要确定
+        public static bool ReadFrom(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+                {
+                    if (line != null && line.StartsWith("LG\t"))
+                        return line.Substring(3).Trim() == "en";
+                }
+            }
+            catch { }
+            return false;
+        }
+    }
+
     // ==================== 配色 ====================
     internal static class Palette
     {
@@ -261,7 +288,7 @@ namespace SoundBoardApp
 
         public static string ButtonName(int mask)
         {
-            if (mask == 0) return "未设置";
+            if (mask == 0) return Lang.T("未设置", "Not set");
             if (mask == B_A) return "A";
             if (mask == B_B) return "B";
             if (mask == B_X) return "X";
@@ -274,11 +301,11 @@ namespace SoundBoardApp
             if (mask == B_BACK) return "Back";
             if (mask == B_LTHUMB) return "L3";
             if (mask == B_RTHUMB) return "R3";
-            if (mask == B_DPAD_UP) return "十字键 ↑";
-            if (mask == B_DPAD_DOWN) return "十字键 ↓";
-            if (mask == B_DPAD_LEFT) return "十字键 ←";
-            if (mask == B_DPAD_RIGHT) return "十字键 →";
-            return "未设置";
+            if (mask == B_DPAD_UP) return Lang.T("十字键 ↑", "D-pad Up");
+            if (mask == B_DPAD_DOWN) return Lang.T("十字键 ↓", "D-pad Down");
+            if (mask == B_DPAD_LEFT) return Lang.T("十字键 ←", "D-pad Left");
+            if (mask == B_DPAD_RIGHT) return Lang.T("十字键 →", "D-pad Right");
+            return Lang.T("未设置", "Not set");
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -342,7 +369,7 @@ namespace SoundBoardApp
             if (vk >= 48 && vk <= 57) return ((char)vk).ToString();
             if (vk >= 65 && vk <= 90) return ((char)vk).ToString();
             Keys k = (Keys)vk;
-            if (k == Keys.Space) return "空格";
+            if (k == Keys.Space) return Lang.T("空格", "Space");
             if (k == Keys.Return) return "Enter";
             if (k == Keys.Back) return "Backspace";
             if (k == Keys.Escape) return "Esc";
@@ -889,7 +916,7 @@ namespace SoundBoardApp
             using (Pen p = new Pen(Palette.Border))
                 g.DrawLine(p, Width - 1, 0, Width - 1, Height);
 
-            TextRenderer.DrawText(g, "分组", new Font("Microsoft YaHei UI", 8F),
+            TextRenderer.DrawText(g, Lang.T("分组", "Groups"), new Font("Microsoft YaHei UI", 8F),
                 new Rectangle(16, 0, Width - 24, TitleH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 
@@ -944,7 +971,7 @@ namespace SoundBoardApp
                 g.DrawLine(p, cx - 5, cy, cx + 5, cy);
                 g.DrawLine(p, cx, cy - 5, cx, cy + 5);
             }
-            TextRenderer.DrawText(g, "新建分组", Font, new Rectangle(52, NewTop, Width - 60, NewH),
+            TextRenderer.DrawText(g, Lang.T("新建分组", "New group"), Font, new Rectangle(52, NewTop, Width - 60, NewH),
                 hover == -1 ? Palette.Text : Palette.Dim,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
@@ -977,10 +1004,10 @@ namespace SoundBoardApp
                 {
                     ContextMenuStrip m = new ContextMenuStrip();
                     string gname = groups[h];
-                    ToolStripMenuItem miRename = new ToolStripMenuItem("重命名这个分组");
+                    ToolStripMenuItem miRename = new ToolStripMenuItem(Lang.T("重命名这个分组", "Rename this group"));
                     miRename.Click += delegate { if (RenameRequested != null) RenameRequested(gname); };
                     m.Items.Add(miRename);
-                    ToolStripMenuItem miDelete = new ToolStripMenuItem("删除这个分组");
+                    ToolStripMenuItem miDelete = new ToolStripMenuItem(Lang.T("删除这个分组", "Delete this group"));
                     miDelete.Click += delegate { if (DeleteRequested != null) DeleteRequested(gname); };
                     m.Items.Add(miDelete);
                     DarkMenu.Apply(m);
@@ -1117,17 +1144,17 @@ namespace SoundBoardApp
             Font small = new Font("Microsoft YaHei UI", 8.5F);
             TextRenderer.DrawText(g, "#", small, new Rectangle(rIdx.X, 0, rIdx.Width, HeadH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
-            TextRenderer.DrawText(g, "名称", small, new Rectangle(rName.X, 0, rName.Width, HeadH), Palette.Faint,
+            TextRenderer.DrawText(g, Lang.T("名称", "Name"), small, new Rectangle(rName.X, 0, rName.Width, HeadH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-            TextRenderer.DrawText(g, "时长", small, new Rectangle(rDur.X, 0, rDur.Width, HeadH), Palette.Faint,
+            TextRenderer.DrawText(g, Lang.T("时长", "Length"), small, new Rectangle(rDur.X, 0, rDur.Width, HeadH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
-            TextRenderer.DrawText(g, "热键", small, new Rectangle(rHot.X, 0, rHot.Width, HeadH), Palette.Faint,
+            TextRenderer.DrawText(g, Lang.T("热键", "Hotkey"), small, new Rectangle(rHot.X, 0, rHot.Width, HeadH), Palette.Faint,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 
             // 空列表提示
             if (items.Count == 0)
             {
-                string tip = "还没有音效。点「导入」或把音频文件拖进窗口。";
+                string tip = Lang.T("还没有音效。点「导入」或把音频文件拖进窗口。", "No sounds yet. Click “Import” or drag audio files into the window.");
                 TextRenderer.DrawText(g, tip, Font, new Rectangle(0, HeadH, Width, Height - HeadH), Palette.Faint,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
@@ -1204,7 +1231,7 @@ namespace SoundBoardApp
                 }
                 else
                 {
-                    TextRenderer.DrawText(g, "未设置", new Font("Microsoft YaHei UI", 8F),
+                    TextRenderer.DrawText(g, Lang.T("未设置", "Not set"), new Font("Microsoft YaHei UI", 8F),
                         new Rectangle(rHot.X + 8, top, rHot.Width, RowH), Palette.Faint,
                         TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
                 }
@@ -1331,7 +1358,7 @@ namespace SoundBoardApp
                     }
                     ContextMenuStrip m = new ContextMenuStrip();
                     bool nowOn = AudioEngine.IsPlaying(it.Id);
-                    ToolStripMenuItem miPlay = new ToolStripMenuItem(nowOn ? "■ 停止这条" : "▶ 播放");
+                    ToolStripMenuItem miPlay = new ToolStripMenuItem(nowOn ? Lang.T("■ 停止这条", "■ Stop") : Lang.T("▶ 播放", "▶ Play"));
                     miPlay.Click += delegate
                     {
                         if (AudioEngine.IsPlaying(it.Id))
@@ -1344,36 +1371,36 @@ namespace SoundBoardApp
 
                     string curHk = HotkeyUtil.Format(it.Mods, it.Vk);
                     ToolStripMenuItem miHotkey = new ToolStripMenuItem(
-                        curHk.Length > 0 ? "设置热键…（当前 " + curHk + "）" : "设置热键…");
+                        curHk.Length > 0 ? Lang.T("设置热键…（当前 ", "Set hotkey… (current ") + curHk + Lang.T("）", ")") : Lang.T("设置热键…", "Set hotkey…"));
                     miHotkey.Font = new Font(m.Font, FontStyle.Bold);
                     miHotkey.Click += delegate { if (HotkeyRequested != null) HotkeyRequested(); };
                     m.Items.Add(miHotkey);
 
                     ToolStripMenuItem miDur = new ToolStripMenuItem(
-                        it.LimitSeconds > 0 ? "播放时长（当前 " + it.LimitSeconds + " 秒）" : "播放时长（当前 完整）");
+                        it.LimitSeconds > 0 ? Lang.T("播放时长（当前 ", "Play length (current ") + it.LimitSeconds + Lang.T(" 秒）", " s)") : Lang.T("播放时长（当前 完整）", "Play length (current: full)"));
                     int[] presets = new int[] { 0, 1, 2, 3, 5, 10 };
                     foreach (int sec in presets)
                     {
                         int cap = sec;
-                        ToolStripMenuItem one = new ToolStripMenuItem(sec == 0 ? "完整播放" : "只播前 " + sec + " 秒");
+                        ToolStripMenuItem one = new ToolStripMenuItem(sec == 0 ? Lang.T("完整播放", "Play in full") : Lang.T("只播前 ", "First ") + sec + Lang.T(" 秒", " s"));
                         one.Checked = (it.LimitSeconds == sec);
                         one.Click += delegate { SetLimit(it, cap); };
                         miDur.DropDownItems.Add(one);
                     }
                     miDur.DropDownItems.Add(new ToolStripSeparator());
-                    ToolStripMenuItem miCustom = new ToolStripMenuItem("自定义秒数…");
+                    ToolStripMenuItem miCustom = new ToolStripMenuItem(Lang.T("自定义秒数…", "Custom seconds…"));
                     miCustom.Click += delegate
                     {
                         string cur = it.LimitSeconds.ToString();
-                        string input = TextInputDialog.AskText(this, "设置播放时长",
-                            "只播放前几秒？（0 = 完整播放，可填小数如 1.5；当前文件长度 "
-                            + DurationReader.Format(it.Seconds) + "）", cur);
+                        string input = TextInputDialog.AskText(this, Lang.T("设置播放时长", "Set play length"),
+                            Lang.T("只播放前几秒？（0 = 完整播放，可填小数如 1.5；当前文件长度 ", "Play only the first few seconds? (0 = play in full; decimals such as 1.5 are allowed. Current file length: ")
+                            + DurationReader.Format(it.Seconds) + Lang.T("）", ")"), cur);
                         if (input == null) return;
                         input = input.Trim();
                         double dv;
                         if (!double.TryParse(input, out dv) || dv < 0 || dv > 3600)
                         {
-                            MessageBox.Show("请输入 0 到 3600 之间的秒数。", "播放时长",
+                            MessageBox.Show(Lang.T("请输入 0 到 3600 之间的秒数。", "Enter a number of seconds between 0 and 3600."), Lang.T("播放时长", "Play length"),
                                 MessageBoxButtons.OK, MessageBoxIcon.Information);
                             return;
                         }
@@ -1383,34 +1410,34 @@ namespace SoundBoardApp
                     m.Items.Add(miDur);
 
                     ToolStripMenuItem miSlot = new ToolStripMenuItem(
-                        it.WheelSlot == -2 ? "轮盘位置（不进轮盘）"
-                        : (it.WheelSlot >= 0 ? "轮盘位置（第 " + (it.WheelSlot + 1) + " 格）" : "轮盘位置（自动）"));
+                        it.WheelSlot == -2 ? Lang.T("轮盘位置（不进轮盘）", "Wheel slot (not in wheel)")
+                        : (it.WheelSlot >= 0 ? Lang.T("轮盘位置（第 ", "Wheel slot (") + (it.WheelSlot + 1) + Lang.T(" 格）", ")") : Lang.T("轮盘位置（自动）", "Wheel slot (auto)")));
                     int usable = Math.Min(WheelSlots, 8) - (WheelStop ? 1 : 0);
                     if (usable < 1) usable = 1;
-                    ToolStripMenuItem miAuto = new ToolStripMenuItem("自动（按列表顺序填）");
+                    ToolStripMenuItem miAuto = new ToolStripMenuItem(Lang.T("自动（按列表顺序填）", "Auto (fill in list order)"));
                     miAuto.Checked = (it.WheelSlot == -1);
                     miAuto.Click += delegate { SetSlot(it, -1); };
                     miSlot.DropDownItems.Add(miAuto);
                     for (int k = 0; k < usable; k++)
                     {
                         int slot = k;
-                        ToolStripMenuItem one = new ToolStripMenuItem("第 " + (k + 1) + " 格");
+                        ToolStripMenuItem one = new ToolStripMenuItem(Lang.T("第 ", "Slot ") + (k + 1) + Lang.T(" 格", ""));
                         one.Checked = (it.WheelSlot == k);
                         one.Click += delegate { SetSlot(it, slot); };
                         miSlot.DropDownItems.Add(one);
                     }
                     miSlot.DropDownItems.Add(new ToolStripSeparator());
-                    ToolStripMenuItem miNoWheel = new ToolStripMenuItem("不放进轮盘");
+                    ToolStripMenuItem miNoWheel = new ToolStripMenuItem(Lang.T("不放进轮盘", "Not in wheel"));
                     miNoWheel.Checked = (it.WheelSlot == -2);
                     miNoWheel.Click += delegate { SetSlot(it, -2); };
                     miSlot.DropDownItems.Add(miNoWheel);
                     m.Items.Add(miSlot);
 
-                    ToolStripMenuItem miRename = new ToolStripMenuItem("重命名");
+                    ToolStripMenuItem miRename = new ToolStripMenuItem(Lang.T("重命名", "Rename"));
                     miRename.Click += delegate { RenameItem(it); };
                     m.Items.Add(miRename);
                     m.Items.Add(new ToolStripSeparator());
-                    ToolStripMenuItem miDel = new ToolStripMenuItem("移除");
+                    ToolStripMenuItem miDel = new ToolStripMenuItem(Lang.T("移除", "Remove"));
                     miDel.Click += delegate { if (DeleteRequested != null) DeleteRequested(); };
                     m.Items.Add(miDel);
                     DarkMenu.Apply(m);
@@ -1422,7 +1449,7 @@ namespace SoundBoardApp
 
         private void RenameItem(SoundItem it)
         {
-            string name = TextInputDialog.AskText(this, "重命名音效", "新的名称：", it.Name);
+            string name = TextInputDialog.AskText(this, Lang.T("重命名音效", "Rename sound"), Lang.T("新的名称：", "New name:"), it.Name);
             if (name == null) return;
             name = name.Trim();
             if (name.Length == 0) return;
@@ -1583,7 +1610,7 @@ namespace SoundBoardApp
 
             if (items.Count == 0)
             {
-                TextRenderer.DrawText(g, "当前分组还没有音效", new Font("Microsoft YaHei UI", 9F),
+                TextRenderer.DrawText(g, Lang.T("当前分组还没有音效", "This group has no sounds yet"), new Font("Microsoft YaHei UI", 9F),
                     new Rectangle(0, 0, Width, Height), Palette.Faint,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
@@ -1809,7 +1836,7 @@ namespace SoundBoardApp
             curMods = mods;
             curVk = vk;
 
-            Text = "设置热键";
+            Text = Lang.T("设置热键", "Set hotkey");
             ClientSize = new Size(420, 232);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
@@ -1835,11 +1862,11 @@ namespace SoundBoardApp
             hint.ForeColor = Palette.Dim;
             Controls.Add(hint);
 
-            Button cancel = MakeDlgButton("取消", 80, 72);
+            Button cancel = MakeDlgButton(Lang.T("取消", "Cancel"), 80, 72);
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
 
-            Button clear = MakeDlgButton("清除热键", 160, 100);
+            Button clear = MakeDlgButton(Lang.T("清除热键", "Clear hotkey"), 160, 100);
             clear.Click += delegate
             {
                 Cleared = true;
@@ -1849,7 +1876,7 @@ namespace SoundBoardApp
             };
             Controls.Add(clear);
 
-            Button ok = MakeDlgButton("确定", 268, 72);
+            Button ok = MakeDlgButton(Lang.T("确定", "OK"), 268, 72);
             ok.Click += delegate
             {
                 Cleared = false;
@@ -1912,19 +1939,19 @@ namespace SoundBoardApp
 
         private void UpdateDisplay()
         {
-            if (curVk == 0) big.Text = "（未设置）";
+            if (curVk == 0) big.Text = Lang.T("（未设置）", "(none)");
             else big.Text = HotkeyUtil.Format(curMods, curVk);
 
             bool plain = curMods == 0 && !(curVk >= 112 && curVk <= 123);
             if (plain && curVk != 0)
             {
                 hint.ForeColor = Color.FromArgb(255, 160, 120);
-                hint.Text = "注意：单键会成为全局热键，会占用该键在其它软件中的正常输入。\r\n建议改用 F1–F12，或加上 Ctrl / Alt 组合键。";
+                hint.Text = Lang.T("注意：单键会成为全局热键，会占用该键在其它软件中的正常输入。\r\n建议改用 F1–F12，或加上 Ctrl / Alt 组合键。", "Note: a single key becomes a global hotkey and will swallow that key in other apps.\r\nPrefer F1–F12 or a Ctrl / Alt combo.");
             }
             else
             {
                 hint.ForeColor = Palette.Dim;
-                hint.Text = "直接在键盘上按下想用的组合键，然后点「确定」。\r\nEsc 取消；「清除热键」可移除已设置的键。";
+                hint.Text = Lang.T("直接在键盘上按下想用的组合键，然后点「确定」。\r\nEsc 取消；「清除热键」可移除已设置的键。", "Press the combo you want on the keyboard, then click OK.\r\nEsc cancels; “Clear hotkey” removes the current key.");
             }
         }
     }
@@ -1966,7 +1993,7 @@ namespace SoundBoardApp
             Controls.Add(box);
 
             Button ok = new Button();
-            ok.Text = "确定";
+            ok.Text = Lang.T("确定", "OK");
             ok.SetBounds(212, 108, 76, 32);
             ok.FlatStyle = FlatStyle.Flat;
             ok.FlatAppearance.BorderColor = Color.FromArgb(72, 72, 82);
@@ -1977,7 +2004,7 @@ namespace SoundBoardApp
             Controls.Add(ok);
 
             Button cancel = new Button();
-            cancel.Text = "取消";
+            cancel.Text = Lang.T("取消", "Cancel");
             cancel.SetBounds(296, 108, 76, 32);
             cancel.FlatStyle = FlatStyle.Flat;
             cancel.FlatAppearance.BorderColor = Color.FromArgb(72, 72, 82);
@@ -2278,14 +2305,14 @@ namespace SoundBoardApp
                     Color subColor;
                     if (isStop)
                     {
-                        title = "■ 全停";
-                        subtitle = "全部停止";
+                        title = Lang.T("■ 全停", "■ Stop all");
+                        subtitle = Lang.T("全部停止", "Stop all");
                         titleColor = Color.FromArgb(255, 186, 190);
                         subColor = Color.FromArgb(228, 214, 180, 186);
                     }
                     else if (it == null)
                     {
-                        title = "（空）";
+                        title = Lang.T("（空）", "(empty)");
                         subtitle = "—";
                         titleColor = Color.FromArgb(120, 124, 138);
                         subColor = Color.FromArgb(96, 100, 114);
@@ -2321,17 +2348,17 @@ namespace SoundBoardApp
             using (Font f1 = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold))
             using (Font f2 = new Font("Microsoft YaHei UI", 8F))
             {
-                string head = onStop ? "松开 " + keyName + " 全部停止" : "松开 " + keyName + " 播放";
+                string head = onStop ? Lang.T("松开 ", "Release ") + keyName + Lang.T(" 全部停止", " to stop all") : Lang.T("松开 ", "Release ") + keyName + Lang.T(" 播放", " to play");
                 TextRenderer.DrawText(g, head, f1,
                     Rectangle.Round(new RectangleF(cx - Rin, cy - 22f, Rin * 2f, 20f)),
                     onStop ? Color.FromArgb(255, 190, 195) : Palette.Text,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
                 string sub;
-                if (onStop) sub = "把正在响的音效全掐掉";
-                else if (onEmpty) sub = "这一格还没安排音效";
+                if (onStop) sub = Lang.T("把正在响的音效全掐掉", "Cut every playing sound");
+                else if (onEmpty) sub = Lang.T("这一格还没安排音效", "No sound in this slot");
                 else if (current >= 0 && current < items.Count) sub = items[current].Name;
-                else sub = "移到扇区后松手";
+                else sub = Lang.T("移到扇区后松手", "Move onto a sector, then release");
                 TextRenderer.DrawText(g, sub, f2,
                     Rectangle.Round(new RectangleF(cx - Rin, cy + 2f, Rin * 2f, 18f)),
                     onStop ? Color.FromArgb(235, 150, 156) : Palette.Dim,
@@ -2372,7 +2399,7 @@ namespace SoundBoardApp
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             Gfx.FillRound(g, r, 6, Palette.InputBg);
             Gfx.StrokeRound(g, r, 6, Capturing ? Palette.Accent : Palette.Border, Capturing ? 1.8f : 1f);
-            string t = Capturing ? "请按下一个键…" : (Value == 0 ? "未设置" : HotkeyUtil.KeyName(Value));
+            string t = Capturing ? Lang.T("请按下一个键…", "Press a key…") : (Value == 0 ? Lang.T("未设置", "Not set") : HotkeyUtil.KeyName(Value));
             using (Font fnt = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold))
             {
                 TextRenderer.DrawText(g, t, fnt, r, Capturing ? Color.FromArgb(150, 200, 255) : Palette.Text,
@@ -2483,7 +2510,7 @@ namespace SoundBoardApp
             if (!any && waited > 110)
             {
                 Capturing = false;
-                Notice = "没检测到手柄";
+                Notice = Lang.T("没检测到手柄", "No gamepad detected");
                 watch.Stop();
                 Invalidate();
             }
@@ -2497,7 +2524,7 @@ namespace SoundBoardApp
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
             Gfx.FillRound(g, r, 6, Palette.InputBg);
             Gfx.StrokeRound(g, r, 6, Capturing ? Palette.Accent : Palette.Border, Capturing ? 1.8f : 1f);
-            string t = Capturing ? "请按手柄上的键…" : (Notice != "" ? Notice : XInput.ButtonName(Value));
+            string t = Capturing ? Lang.T("请按手柄上的键…", "Press a button on the gamepad…") : (Notice != "" ? Notice : XInput.ButtonName(Value));
             using (Font fnt = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold))
             {
                 TextRenderer.DrawText(g, t, fnt, r, Capturing ? Color.FromArgb(150, 200, 255) : Palette.Text,
@@ -2633,6 +2660,8 @@ namespace SoundBoardApp
         private DarkCheckBox chkTray;
         private DarkCheckBox chkTop;
         private DarkCheckBox chkWheelStop;
+        private Button btnLang;
+        private bool enChoice;
 
         public SettingsForm(int wheelVk, int size, int opacity, int slots, bool wheelStop, bool autoStart, bool closeToTray, bool topMost, int padButton, bool padStickRight)
         {
@@ -2646,8 +2675,9 @@ namespace SoundBoardApp
             TopMostWindow = topMost;
             PadButton = padButton;
             PadStickRight = padStickRight;
+            enChoice = Lang.En;
 
-            Text = "设置";
+            Text = Lang.T("设置", "Settings");
             ClientSize = new Size(540, 540);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
@@ -2658,7 +2688,7 @@ namespace SoundBoardApp
             ForeColor = Palette.Text;
             Font = new Font("Microsoft YaHei UI", 9.5F);
 
-            Label l1 = MakeLabel("轮盘键", 24, 28, 100, 24, Palette.Dim, 9.5F, false);
+            Label l1 = MakeLabel(Lang.T("轮盘键", "Wheel key"), 24, 28, 100, 24, Palette.Dim, 9.5F, false);
             keyBox = new KeyCaptureBox();
             keyBox.SetBounds(132, 22, 152, 34);
             keyBox.Value = WheelVk;
@@ -2668,7 +2698,7 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Button btnOff = MakeBtn("关闭轮盘", 292, 22, 96, 34);
+            Button btnOff = MakeBtn(Lang.T("关闭轮盘", "Off"), 292, 22, 96, 34);
             btnOff.Click += delegate
             {
                 keyBox.Value = 0;
@@ -2678,7 +2708,7 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label lPad = MakeLabel("手柄键", 24, 70, 100, 24, Palette.Dim, 9.5F, false);
+            Label lPad = MakeLabel(Lang.T("手柄键", "Gamepad button"), 24, 70, 100, 24, Palette.Dim, 9.5F, false);
             padBox = new PadButtonBox();
             padBox.SetBounds(132, 64, 152, 34);
             padBox.Value = PadButton;
@@ -2687,7 +2717,7 @@ namespace SoundBoardApp
                 PadButton = padBox.Value;
                 SetStatusLine();
             };
-            btnPadOff = MakeBtn("关闭手柄", 292, 64, 96, 34);
+            btnPadOff = MakeBtn(Lang.T("关闭手柄", "Off"), 292, 64, 96, 34);
             btnPadOff.Click += delegate
             {
                 padBox.CancelCapture();
@@ -2696,19 +2726,19 @@ namespace SoundBoardApp
                 PadButton = 0;
                 SetStatusLine();
             };
-            Label padHint = MakeLabel("Esc 取消", 392, 70, 130, 24, Palette.Faint, 8.5F, false);
+            Label padHint = MakeLabel(Lang.T("Esc 取消", "Esc to cancel"), 392, 70, 130, 24, Palette.Faint, 8.5F, false);
 
-            Label lStick = MakeLabel("选格摇杆", 24, 112, 100, 24, Palette.Dim, 9.5F, false);
-            btnStick = MakeBtn(PadStickRight ? "右摇杆" : "左摇杆", 132, 106, 152, 34);
+            Label lStick = MakeLabel(Lang.T("选格摇杆", "Select stick"), 24, 112, 100, 24, Palette.Dim, 9.5F, false);
+            btnStick = MakeBtn(PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick"), 132, 106, 152, 34);
             btnStick.Click += delegate
             {
                 PadStickRight = !PadStickRight;
-                btnStick.Text = PadStickRight ? "右摇杆" : "左摇杆";
+                btnStick.Text = PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick");
                 SetStatusLine();
             };
-            Label stickHint = MakeLabel("摇杆推到哪格就选哪格", 292, 112, 230, 24, Palette.Faint, 8.5F, false);
+            Label stickHint = MakeLabel(Lang.T("摇杆推到哪格就选哪格", "Push the stick toward a slot to select it"), 292, 112, 230, 24, Palette.Faint, 8.5F, false);
 
-            Label l0 = MakeLabel("轮盘格数", 24, 154, 100, 24, Palette.Dim, 9.5F, false);
+            Label l0 = MakeLabel(Lang.T("轮盘格数", "Wheel slots"), 24, 154, 100, 24, Palette.Dim, 9.5F, false);
             slotSlider = new VolumeSlider();
             slotSlider.BackColor = Palette.Window;
             slotSlider.SetBounds(132, 148, 250, 26);
@@ -2721,7 +2751,7 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label l2 = MakeLabel("轮盘直径", 24, 196, 100, 24, Palette.Dim, 9.5F, false);
+            Label l2 = MakeLabel(Lang.T("轮盘直径", "Wheel size"), 24, 196, 100, 24, Palette.Dim, 9.5F, false);
             sizeSlider = new VolumeSlider();
             sizeSlider.BackColor = Palette.Window;
             sizeSlider.SetBounds(132, 190, 250, 26);
@@ -2734,7 +2764,7 @@ namespace SoundBoardApp
                 SetStatusLine();
             };
 
-            Label l3 = MakeLabel("不透明度", 24, 238, 100, 24, Palette.Dim, 9.5F, false);
+            Label l3 = MakeLabel(Lang.T("不透明度", "Opacity"), 24, 238, 100, 24, Palette.Dim, 9.5F, false);
             opSlider = new VolumeSlider();
             opSlider.BackColor = Palette.Window;
             opSlider.SetBounds(132, 232, 250, 26);
@@ -2748,7 +2778,7 @@ namespace SoundBoardApp
             };
 
             chkWheelStop = new DarkCheckBox();
-            chkWheelStop.Text = "把「全停」放进轮盘最后一格（关掉就全部格子都给音效）";
+            chkWheelStop.Text = Lang.T("把「全停」放进轮盘最后一格（关掉就全部格子都给音效）", "Put “Stop all” in the last slot (turn off to give every slot to a sound)");
             chkWheelStop.SetBounds(24, 266, 480, 26);
             chkWheelStop.Checked = WheelStop;
             chkWheelStop.Changed += delegate
@@ -2762,27 +2792,35 @@ namespace SoundBoardApp
             Label divider1 = MakeLabel("", 24, 356, 492, 1, Palette.Border, 8F, false);
             divider1.BackColor = Palette.Border;
 
-            Label secGen = MakeLabel("常规", 24, 368, 200, 22, Palette.Text, 11F, true);
+            Label secGen = MakeLabel(Lang.T("常规", "General"), 24, 368, 200, 22, Palette.Text, 11F, true);
 
             chkAuto = new DarkCheckBox();
-            chkAuto.Text = "开机自启（登录 Windows 后自动启动音效板）";
+            chkAuto.Text = Lang.T("开机自启（登录 Windows 后自动启动音效板）", "Run at startup (launch SoundBoard when you sign in to Windows)");
             chkAuto.SetBounds(24, 396, 460, 26);
             chkAuto.Checked = AutoStart;
 
             chkTray = new DarkCheckBox();
-            chkTray.Text = "点右上角关闭按钮时收起到托盘，不退出程序";
+            chkTray.Text = Lang.T("点右上角关闭按钮时收起到托盘，不退出程序", "Minimize to tray when the close button is clicked instead of exiting");
             chkTray.SetBounds(24, 426, 460, 26);
             chkTray.Checked = CloseToTray;
 
             chkTop = new DarkCheckBox();
-            chkTop.Text = "窗口置顶，一直浮在其它窗口上面";
+            chkTop.Text = Lang.T("窗口置顶，一直浮在其它窗口上面", "Keep the window always on top");
             chkTop.SetBounds(24, 456, 460, 26);
             chkTop.Checked = TopMostWindow;
+
+            Label lblLang = MakeLabel(Lang.T("语言", "Language"), 300, 370, 84, 20, Palette.Dim, 9F, false);
+            btnLang = MakeBtn(enChoice ? "English" : "中文", 388, 364, 118, 28);
+            btnLang.Click += delegate
+            {
+                enChoice = !enChoice;
+                btnLang.Text = enChoice ? "English" : "中文";
+            };
 
             Label divider2 = MakeLabel("", 24, 494, 492, 1, Palette.Border, 8F, false);
             divider2.BackColor = Palette.Border;
 
-            Button btnReset = MakeBtn("恢复默认", 24, 500, 96, 34);
+            Button btnReset = MakeBtn(Lang.T("恢复默认", "Defaults"), 24, 500, 96, 34);
             btnReset.Click += delegate
             {
                 WheelVk = 18;
@@ -2801,17 +2839,19 @@ namespace SoundBoardApp
                 PadStickRight = false;
                 padBox.Value = PadButton;
                 padBox.Invalidate();
-                btnStick.Text = "左摇杆";
+                btnStick.Text = Lang.T("左摇杆", "Left stick");
                 chkAuto.Checked = false;
                 chkTray.Checked = true;
                 chkTop.Checked = false;
                 chkWheelStop.Checked = true;
+                enChoice = false;
+                btnLang.Text = "中文";
                 SetStatusLine();
             };
 
-            Button btnOk = MakeBtn("确定", 348, 500, 80, 34);
+            Button btnOk = MakeBtn(Lang.T("确定", "OK"), 348, 500, 80, 34);
             btnOk.Click += delegate { ApplyAndClose(); };
-            Button btnCancel = MakeBtn("取消", 436, 500, 80, 34);
+            Button btnCancel = MakeBtn(Lang.T("取消", "Cancel"), 436, 500, 80, 34);
             btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; };
 
             Controls.Add(l1);
@@ -2840,6 +2880,8 @@ namespace SoundBoardApp
             Controls.Add(chkAuto);
             Controls.Add(chkTray);
             Controls.Add(chkTop);
+            Controls.Add(lblLang);
+            Controls.Add(btnLang);
             Controls.Add(divider2);
             Controls.Add(btnReset);
             Controls.Add(btnOk);
@@ -2853,19 +2895,19 @@ namespace SoundBoardApp
         {
             if (tipLine == null) return;
             string slotsDesc = WheelStop
-                ? ((WheelSlots - 1) + " 个音效格 + 末格「全停」")
-                : (WheelSlots + " 个音效格，不放全停");
+                ? ((WheelSlots - 1) + Lang.T(" 个音效格 + 末格「全停」", " sounds + “Stop all”"))
+                : (WheelSlots + Lang.T(" 个音效格，不放全停", " sound slots, no “Stop all”"));
             if (WheelVk == 0)
-                tipLine.Text = "轮盘已关闭。想用时把它设成 Alt 或 CapsLock 等不常用的键。";
+                tipLine.Text = Lang.T("轮盘已关闭。想用时把它设成 Alt 或 CapsLock 等不常用的键。", "Wheel is off. Set it to a rarely used key such as Alt or CapsLock to use it.");
             else if (PadButton == 0)
-                tipLine.Text = "轮盘：长按 " + HotkeyUtil.KeyName(WheelVk) + " 弹出，" + WheelSlots + " 格 —— "
-                    + slotsDesc + "。手柄已关闭，想用就点「手柄键」按一个键。"
-                    + "哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。";
+                tipLine.Text = Lang.T("轮盘：长按 ", "Wheel: hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出，", " to open, ") + WheelSlots + Lang.T(" 格 —— ", " slots — ")
+                    + slotsDesc + Lang.T("。手柄已关闭，想用就点「手柄键」按一个键。", ". Gamepad off; click “Gamepad button”. ")
+                    + Lang.T("哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。", "Set slots via right-click “Wheel slot”.");
             else
-                tipLine.Text = "轮盘：长按 " + HotkeyUtil.KeyName(WheelVk) + " 弹出，" + WheelSlots + " 格 —— "
-                    + slotsDesc + "；手柄按住 "
-                    + XInput.ButtonName(PadButton) + "、用" + (PadStickRight ? "右摇杆" : "左摇杆") + "选格。"
-                    + "哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。";
+                tipLine.Text = Lang.T("轮盘：长按 ", "Wheel: hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出，", " to open, ") + WheelSlots + Lang.T(" 格 —— ", " slots — ")
+                    + slotsDesc + Lang.T("；手柄按住 ", "; hold ")
+                    + XInput.ButtonName(PadButton) + Lang.T("、用", " + ") + (PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick")) + Lang.T("选格。", " to select. ")
+                    + Lang.T("哪条音效放第几格，右键「轮盘位置」指定，没指定的按列表顺序填空格。", "Set slots via right-click “Wheel slot”.");
         }
 
         private static int SlotsClamp(int s)
@@ -2877,7 +2919,7 @@ namespace SoundBoardApp
 
         private static string SlotsText(int s)
         {
-            return s + " 格";
+            return s + Lang.T(" 格", "");
         }
 
         private static int SlotsFromSlider(int v)
@@ -2900,6 +2942,13 @@ namespace SoundBoardApp
             CloseToTray = chkTray.Checked;
             TopMostWindow = chkTop.Checked;
             PadButton = padBox.Value;
+            if (enChoice != Lang.En)
+            {
+                MessageBox.Show(this,
+                    Lang.T("语言已切换，重启程序后生效。", "Language changed. Restart the app to apply it."),
+                    Lang.T("设置", "Settings"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Lang.En = enChoice;
+            }
             DialogResult = DialogResult.OK;
         }
 
@@ -2999,7 +3048,7 @@ namespace SoundBoardApp
 
         private const int WM_HOTKEY = 0x0312;
         private const int MOD_NOREPEAT = 0x4000;
-        private const string DEFAULT_GROUP = "默认";
+        private static string DEFAULT_GROUP { get { return Lang.T("默认", "Default"); } }
         private const string RUN_KEY = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RUN_NAME = "SoundBoard";
 
@@ -3065,7 +3114,9 @@ namespace SoundBoardApp
 
         public MainForm()
         {
-            Text = "音效板 · SoundBoard";
+            configPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "soundboard.cfg");
+            Lang.En = Lang.ReadFrom(configPath);
+            Text = Lang.T("音效板 · SoundBoard", "SoundBoard");
             ClientSize = new Size(1060, 680);
             MinimumSize = new Size(940, 560);
             StartPosition = FormStartPosition.CenterScreen;
@@ -3074,7 +3125,6 @@ namespace SoundBoardApp
             ForeColor = Palette.Text;
             Font = new Font("Microsoft YaHei UI", 9.5F);
             KeyPreview = true;
-            configPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "soundboard.cfg");
 
             try
             {
@@ -3105,7 +3155,7 @@ namespace SoundBoardApp
             {
                 SaveConfig();
                 RefreshAll();
-                SetStatus("已更新（播放时长 / 轮盘位置），设置已保存");
+                SetStatus(Lang.T("已更新（播放时长 / 轮盘位置），设置已保存", "Updated (play length / wheel slot), settings saved"));
             };
 
             Load += delegate
@@ -3118,9 +3168,9 @@ namespace SoundBoardApp
                 RefreshAll();
                 string fail = RegisterAll();
                 UpdateSettingsTip();
-                if (fail != null) SetStatus("有热键未能注册（已被其它程序占用）：" + fail);
-                else if (items.Count == 0) SetStatus("点「导入」或把音频文件拖进窗口，选中条目后设置热键。");
-                else SetStatus("当前分组「" + currentGroup + "」有 " + CountInGroup(currentGroup) + " 个音效，热键在任何软件中都有效。");
+                if (fail != null) SetStatus(Lang.T("有热键未能注册（已被其它程序占用）：", "Some hotkeys could not be registered (already used by other apps): ") + fail);
+                else if (items.Count == 0) SetStatus(Lang.T("点「导入」或把音频文件拖进窗口，选中条目后设置热键。", "Click “Import” or drag audio files into the window, then select an entry and set its hotkey."));
+                else SetStatus(Lang.T("当前分组「", "Group “") + currentGroup + Lang.T("」有 ", "” has ") + CountInGroup(currentGroup) + Lang.T(" 个音效，热键在任何软件中都有效。", " sounds; hotkeys work in any app."));
             };
 
             FormClosing += delegate(object s, FormClosingEventArgs e)
@@ -3243,7 +3293,7 @@ namespace SoundBoardApp
             statusRight.ForeColor = Palette.Faint;
             statusRight.Font = new Font("Microsoft YaHei UI", 8.5F);
             statusRight.BackColor = Palette.StatusBg;
-            statusRight.Text = "Ctrl+Tab 切换分组 · 双击播放 · Del 移除";
+            statusRight.Text = Lang.T("Ctrl+Tab 切换分组 · 双击播放 · Del 移除", "Ctrl+Tab group · dbl-click play · Del remove");
             statusRight.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             statusRight.SetBounds(760, 0, 288, 26);
 
@@ -3265,34 +3315,34 @@ namespace SoundBoardApp
                     e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
             };
 
-            btnPlay = MakeHeaderButton(IconKind.Play, "试听", 84);
+            btnPlay = MakeHeaderButton(IconKind.Play, Lang.T("试听", "Preview"), 84);
             btnPlay.Click += delegate
             {
                 SoundItem it = soundList.SelectedItem;
-                if (it == null) SetStatus("请先在列表里选中一个音效");
+                if (it == null) SetStatus(Lang.T("请先在列表里选中一个音效", "Select a sound in the list first"));
                 else PlayItem(it);
             };
             header.Controls.Add(btnPlay);
 
-            btnStop = MakeHeaderButton(IconKind.Stop, "全停", 78);
+            btnStop = MakeHeaderButton(IconKind.Stop, Lang.T("全停", "Stop all"), 78);
             btnStop.Click += delegate
             {
                 AudioEngine.StopAll();
                 soundList.Invalidate();
                 hotbar.Invalidate();
-                SetStatus("已停止全部正在播放的音效");
+                SetStatus(Lang.T("已停止全部正在播放的音效", "Stopped all playing sounds"));
             };
             header.Controls.Add(btnStop);
 
-            btnImport = MakeHeaderButton(IconKind.Add, "导入", 78);
+            btnImport = MakeHeaderButton(IconKind.Add, Lang.T("导入", "Import"), 78);
             btnImport.Click += delegate { DoImport(); };
             header.Controls.Add(btnImport);
 
-            btnRemove = MakeHeaderButton(IconKind.Remove, "移除", 78);
+            btnRemove = MakeHeaderButton(IconKind.Remove, Lang.T("移除", "Remove"), 78);
             btnRemove.Click += delegate { RemoveSelected(); };
             header.Controls.Add(btnRemove);
 
-            btnSettings = MakeHeaderButton(IconKind.Gear, "设置", 82);
+            btnSettings = MakeHeaderButton(IconKind.Gear, Lang.T("设置", "Settings"), 82);
             btnSettings.Click += delegate { ShowSettings(); };
             header.Controls.Add(btnSettings);
 
@@ -3330,7 +3380,7 @@ namespace SoundBoardApp
             searchWrap.Controls.Add(searchBox);
 
             searchHint = new Label();
-            searchHint.Text = "搜索音效";
+            searchHint.Text = Lang.T("搜索音效", "Search sounds");
             searchHint.ForeColor = Palette.Faint;
             searchHint.BackColor = Palette.InputBg;
             searchHint.Font = new Font("Microsoft YaHei UI", 9F);
@@ -3341,7 +3391,7 @@ namespace SoundBoardApp
 
             // 音量
             lblVolume = new Label();
-            lblVolume.Text = "音量 80";
+            lblVolume.Text = Lang.T("音量 80", "Volume 80");
             lblVolume.AutoSize = false;
             lblVolume.TextAlign = ContentAlignment.MiddleRight;
             lblVolume.ForeColor = Palette.Dim;
@@ -3354,7 +3404,7 @@ namespace SoundBoardApp
             trackVolume.ValueChanged += delegate
             {
                 AudioEngine.Volume = trackVolume.Value;
-                lblVolume.Text = "音量 " + trackVolume.Value;
+                lblVolume.Text = Lang.T("音量 ", "Volume ") + trackVolume.Value;
             };
             header.Controls.Add(trackVolume);
 
@@ -3387,7 +3437,7 @@ namespace SoundBoardApp
             if (header == null) return;
             int x = 10;
             int y = (header.Height - 32) / 2;
-            IconButton[] lefts = new IconButton[] { btnPlay, btnStop, btnImport, btnRemove, btnSettings };
+            IconButton[] lefts = new IconButton[] { btnPlay, btnStop, btnImport, btnRemove };
             foreach (IconButton b in lefts)
             {
                 if (b == null) continue;
@@ -3397,6 +3447,13 @@ namespace SoundBoardApp
             x += 8;
 
             int right = header.ClientSize.Width - 12;
+
+            // 设置放在右上角，音量条排在它左边
+            if (btnSettings != null)
+            {
+                btnSettings.Location = new Point(right - btnSettings.Width, y);
+                right -= btnSettings.Width + 12;
+            }
 
             if (trackVolume != null)
             {
@@ -3487,9 +3544,9 @@ namespace SoundBoardApp
         {
             int total = CountInGroup(currentGroup);
             int selCount = soundList.SelectedItems.Count;
-            string s = currentGroup + "   ·   " + total + " 个音效";
-            if (filterText.Length > 0) s += "（筛选后 " + soundList.Count + " 个）";
-            if (selCount > 0) s += "   ·   已选 " + selCount;
+            string s = currentGroup + "   ·   " + total + Lang.T(" 个音效", " sounds");
+            if (filterText.Length > 0) s += Lang.T("（筛选后 ", " (filtered: ") + soundList.Count + Lang.T(" 个）", ")");
+            if (selCount > 0) s += Lang.T("   ·   已选 ", "   ·   selected ") + selCount;
             statusLeft.Text = "  " + s;
         }
 
@@ -3504,7 +3561,7 @@ namespace SoundBoardApp
         {
             trayMenu = new ContextMenuStrip();
             tray = new NotifyIcon();
-            tray.Text = "音效板 SoundBoard";
+            tray.Text = Lang.T("音效板 SoundBoard", "SoundBoard");
             tray.Icon = this.Icon != null ? this.Icon : SystemIcons.Application;
             tray.ContextMenuStrip = trayMenu;
             tray.Visible = true;
@@ -3521,21 +3578,21 @@ namespace SoundBoardApp
             if (trayMenu == null) return;
             trayMenu.Items.Clear();
 
-            ToolStripMenuItem miOpen = new ToolStripMenuItem("打开音效板");
+            ToolStripMenuItem miOpen = new ToolStripMenuItem(Lang.T("打开音效板", "Open SoundBoard"));
             miOpen.Font = new Font(trayMenu.Font, FontStyle.Bold);
             miOpen.Click += delegate { ShowFromTray(); };
             trayMenu.Items.Add(miOpen);
 
-            ToolStripMenuItem miStop = new ToolStripMenuItem("全部停止");
+            ToolStripMenuItem miStop = new ToolStripMenuItem(Lang.T("全部停止", "Stop all"));
             miStop.Click += delegate { AudioEngine.StopAll(); };
             trayMenu.Items.Add(miStop);
 
-            ToolStripMenuItem miGroups = new ToolStripMenuItem("切换分组");
+            ToolStripMenuItem miGroups = new ToolStripMenuItem(Lang.T("切换分组", "Next group"));
             foreach (string g in groupList)
             {
                 string captured = g;
                 int count = CountInGroup(g);
-                ToolStripMenuItem one = new ToolStripMenuItem(g + "（" + count + "）");
+                ToolStripMenuItem one = new ToolStripMenuItem(g + Lang.T("（", "(") + count + Lang.T("）", ")"));
                 one.Checked = (g == currentGroup);
                 one.Click += delegate { ShowFromTray(); SwitchGroup(captured); };
                 miGroups.DropDownItems.Add(one);
@@ -3543,12 +3600,12 @@ namespace SoundBoardApp
             trayMenu.Items.Add(miGroups);
             trayMenu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem miWheel = new ToolStripMenuItem("设置…");
+            ToolStripMenuItem miWheel = new ToolStripMenuItem(Lang.T("设置…", "Settings…"));
             miWheel.Click += delegate { ShowFromTray(); ShowSettings(); };
             trayMenu.Items.Add(miWheel);
 
             trayMenu.Items.Add(new ToolStripSeparator());
-            ToolStripMenuItem miExit = new ToolStripMenuItem("退出");
+            ToolStripMenuItem miExit = new ToolStripMenuItem(Lang.T("退出", "Exit"));
             miExit.Click += delegate { ExitApp(); };
             trayMenu.Items.Add(miExit);
         }
@@ -3559,7 +3616,7 @@ namespace SoundBoardApp
             if (tray != null && !trayTipShown)
             {
                 trayTipShown = true;
-                tray.ShowBalloonTip(1200, "音效板仍在运行", "已收起到托盘，热键照常有效。双击图标可重新打开。", ToolTipIcon.Info);
+                tray.ShowBalloonTip(1200, Lang.T("音效板仍在运行", "SoundBoard is still running"), Lang.T("已收起到托盘，热键照常有效。双击图标可重新打开。", "Minimized to the tray; hotkeys still work. Double-click the icon to reopen."), ToolTipIcon.Info);
             }
         }
 
@@ -3604,17 +3661,17 @@ namespace SoundBoardApp
                 {
                     if (k == null)
                     {
-                        MessageBox.Show("无法访问开机启动项（当前用户权限不足）。", "音效板", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(Lang.T("无法访问开机启动项（当前用户权限不足）。", "Cannot access the startup entry (insufficient permissions)."), Lang.T("音效板", "SoundBoard"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     if (on) k.SetValue(RUN_NAME, "\"" + Application.ExecutablePath + "\"");
                     else k.DeleteValue(RUN_NAME, false);
                 }
-                SetStatus(on ? "已开启开机自启（下次登录 Windows 会自动启动音效板）" : "已关闭开机自启");
+                SetStatus(on ? Lang.T("已开启开机自启（下次登录 Windows 会自动启动音效板）", "Run at startup enabled (SoundBoard will start on your next Windows sign-in)") : Lang.T("已关闭开机自启", "Run at startup disabled"));
             }
             catch (Exception ex)
             {
-                MessageBox.Show("设置开机自启失败：" + ex.Message, "音效板", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Lang.T("设置开机自启失败：", "Failed to change the startup entry: ") + ex.Message, Lang.T("音效板", "SoundBoard"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -3654,14 +3711,14 @@ namespace SoundBoardApp
             SaveConfig();
             string fail = RegisterAll();
             int total = CountInGroup(g);
-            if (fail != null) SetStatus("已切换到「" + g + "」（" + total + " 个音效），但有热键未能注册：" + fail);
-            else SetStatus("已切换到「" + g + "」（" + total + " 个音效），当前只响应这一组的热键");
+            if (fail != null) SetStatus(Lang.T("已切换到「", "Switched to “") + g + "」（" + total + Lang.T(" 个音效），但有热键未能注册：", " sounds), but some hotkeys could not be registered: ") + fail);
+            else SetStatus(Lang.T("已切换到「", "Switched to “") + g + "」（" + total + Lang.T(" 个音效），当前只响应这一组的热键", " sounds); only this group's hotkeys are active"));
             RebuildTrayMenu();
         }
 
         private void NewGroup()
         {
-            string name = TextInputDialog.AskText(this, "新建分组", "给新分组起个名字（比如：游戏、直播、日常）：", "");
+            string name = TextInputDialog.AskText(this, Lang.T("新建分组", "New group"), Lang.T("给新分组起个名字（比如：游戏、直播、日常）：", "Name the new group (e.g. Games, Streaming, Daily):"), "");
             if (name == null) return;
             name = name.Trim();
             if (name.Length == 0) return;
@@ -3673,19 +3730,19 @@ namespace SoundBoardApp
             }
             groupList.Add(name);
             SwitchGroup(name);
-            SetStatus("已新建并切换到「" + name + "」分组，之后导入的音效会放进这个组");
+            SetStatus(Lang.T("已新建并切换到「", "Created and switched to “") + name + Lang.T("」分组，之后导入的音效会放进这个组", "”; imported sounds will go into it"));
         }
 
         private void RenameGroup(string target)
         {
-            string name = TextInputDialog.AskText(this, "重命名分组", "新的分组名称：", target);
+            string name = TextInputDialog.AskText(this, Lang.T("重命名分组", "Rename group"), Lang.T("新的分组名称：", "New group name:"), target);
             if (name == null) return;
             name = name.Trim();
             if (name.Length == 0 || string.Equals(name, target, StringComparison.OrdinalIgnoreCase)) return;
             if (name.IndexOf('\t') >= 0) name = name.Replace("\t", " ");
             if (IndexOfGroup(name) >= 0)
             {
-                SetStatus("已存在同名分组：" + name);
+                SetStatus(Lang.T("已存在同名分组：", "A group with that name already exists: ") + name);
                 return;
             }
             int idx = IndexOfGroup(target);
@@ -3698,20 +3755,20 @@ namespace SoundBoardApp
             RefreshAll();
             SaveConfig();
             RebuildTrayMenu();
-            SetStatus("分组「" + target + "」已改名为「" + name + "」");
+            SetStatus(Lang.T("分组「", "Group “") + target + Lang.T("」已改名为「", "” renamed to “") + name + Lang.T("」", "”"));
         }
 
         private void DeleteGroup(string target)
         {
             if (groupList.Count <= 1)
             {
-                SetStatus("至少要保留一个分组");
+                SetStatus(Lang.T("至少要保留一个分组", "Keep at least one group"));
                 return;
             }
             int count = CountInGroup(target);
-            string msg = "确定删除分组「" + target + "」吗？";
-            if (count > 0) msg += "\r\n该组内的 " + count + " 个音效条目也会一并删除（不会删除磁盘上的音频文件）。";
-            DialogResult r = MessageBox.Show(msg, "删除分组", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
+            string msg = Lang.T("确定删除分组「", "Delete group “") + target + Lang.T("」吗？", "”?");
+            if (count > 0) msg += Lang.T("\r\n该组内的 ", "\r\nIts ") + count + Lang.T(" 个音效条目也会一并删除（不会删除磁盘上的音频文件）。", " sounds will be removed too (audio files on disk are kept).");
+            DialogResult r = MessageBox.Show(msg, Lang.T("删除分组", "Delete group"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (r != DialogResult.OK) return;
 
             List<SoundItem> toRemove = new List<SoundItem>();
@@ -3734,7 +3791,7 @@ namespace SoundBoardApp
             SaveConfig();
             RegisterAll();
             RebuildTrayMenu();
-            SetStatus("已删除分组「" + target + "」，当前分组：「" + currentGroup + "」");
+            SetStatus(Lang.T("已删除分组「", "Deleted group “") + target + Lang.T("」，当前分组：「", "”; current group: “") + currentGroup + Lang.T("」", "”"));
         }
 
         // ---------------- 导入/移除/播放 ----------------
@@ -3749,9 +3806,9 @@ namespace SoundBoardApp
         private void DoImport()
         {
             OpenFileDialog dlg = new OpenFileDialog();
-            dlg.Title = "选择要导入的音效文件（放入当前分组：" + currentGroup + "）";
+            dlg.Title = Lang.T("选择要导入的音效文件（放入当前分组：", "Choose audio files to import (into group: ") + currentGroup + Lang.T("）", ")");
             dlg.Multiselect = true;
-            dlg.Filter = "音频文件 (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac|所有文件 (*.*)|*.*";
+            dlg.Filter = Lang.T("音频文件 (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac|所有文件 (*.*)|*.*", "Audio files (*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac)|*.wav;*.mp3;*.m4a;*.wma;*.flac;*.aiff;*.aac|All files (*.*)|*.*");
             DialogResult r = dlg.ShowDialog(this);
             string[] files = dlg.FileNames;
             dlg.Dispose();
@@ -3783,8 +3840,8 @@ namespace SoundBoardApp
             SaveConfig();
             RebuildTrayMenu();
 
-            string msg = "已导入 " + added + " 个音频到「" + currentGroup + "」，选中条目后右键选「设置热键」";
-            if (bad.Count > 0) msg += "；已跳过不支持的文件：" + string.Join("、", bad.ToArray());
+            string msg = Lang.T("已导入 ", "Imported ") + added + Lang.T(" 个音频到「", " audio file(s) into “") + currentGroup + Lang.T("」，选中条目后右键选「设置热键」", "”; select an entry and right-click “Set hotkey”");
+            if (bad.Count > 0) msg += Lang.T("；已跳过不支持的文件：", "; skipped unsupported files: ") + string.Join(Lang.T("、", ", "), bad.ToArray());
             SetStatus(msg);
         }
 
@@ -3814,7 +3871,7 @@ namespace SoundBoardApp
             List<SoundItem> sel = soundList.SelectedItems;
             if (sel.Count == 0)
             {
-                SetStatus("请先在列表里选中要移除的音效");
+                SetStatus(Lang.T("请先在列表里选中要移除的音效", "Select the sounds to remove first"));
                 return;
             }
             foreach (SoundItem it in sel)
@@ -3827,7 +3884,7 @@ namespace SoundBoardApp
             SaveConfig();
             RegisterAll();
             RebuildTrayMenu();
-            SetStatus("已移除 " + sel.Count + " 个音效");
+            SetStatus(Lang.T("已移除 ", "Removed ") + sel.Count + Lang.T(" 个音效", " sounds"));
         }
 
         private void PlayItem(SoundItem it)
@@ -3835,17 +3892,17 @@ namespace SoundBoardApp
             if (it == null) return;
             if (!File.Exists(it.FilePath))
             {
-                SetStatus("文件不存在（可能被移动或删除）：" + it.FilePath);
+                SetStatus(Lang.T("文件不存在（可能被移动或删除）：", "File not found (it may have been moved or deleted): ") + it.FilePath);
                 return;
             }
             if (AudioEngine.Play(it.Id, it.FilePath, it.LimitSeconds))
             {
-                string extra = it.LimitSeconds > 0 ? "（只播前 " + it.LimitSeconds + " 秒）" : "";
-                SetStatus("▶ 正在播放：" + it.Name + extra);
+                string extra = it.LimitSeconds > 0 ? Lang.T("（只播前 ", " (first ") + it.LimitSeconds + Lang.T(" 秒）", " s)") : "";
+                SetStatus(Lang.T("▶ 正在播放：", "▶ Playing: ") + it.Name + extra);
                 soundList.Invalidate();
                 hotbar.Invalidate();
             }
-            else SetStatus("播放失败：" + it.Name + "（格式不被系统支持，建议先转成 mp3）");
+            else SetStatus(Lang.T("播放失败：", "Playback failed: ") + it.Name + Lang.T("（格式不被系统支持，建议先转成 mp3）", " (format not supported by the system; convert it to mp3 first)"));
         }
 
         private void StopItem(SoundItem it)
@@ -3853,12 +3910,12 @@ namespace SoundBoardApp
             if (it == null) return;
             if (!AudioEngine.IsPlaying(it.Id))
             {
-                SetStatus("「" + it.Name + "」当前没有在播放");
+                SetStatus(Lang.T("「", "“") + it.Name + Lang.T("」当前没有在播放", "” is not playing"));
                 return;
             }
             AudioEngine.Stop(it.Id);
             playState[it.Id] = false;
-            SetStatus("■ 已停止：" + it.Name + "（其它正在响的音效不受影响）");
+            SetStatus(Lang.T("■ 已停止：", "■ Stopped: ") + it.Name + Lang.T("（其它正在响的音效不受影响）", " (other playing sounds are unaffected)"));
             soundList.Invalidate();
             hotbar.Invalidate();
         }
@@ -3962,7 +4019,7 @@ namespace SoundBoardApp
             if (!any)
             {
                 wheelState = 3;
-                SetStatus("轮盘：当前分组「" + currentGroup + "」还没有音效");
+                SetStatus(Lang.T("轮盘：当前分组「", "Wheel: group “") + currentGroup + Lang.T("」还没有音效", "” has no sounds yet"));
                 return;
             }
 
@@ -4001,10 +4058,10 @@ namespace SoundBoardApp
                 AudioEngine.StopAll();
                 soundList.Invalidate();
                 hotbar.Invalidate();
-                SetStatus("轮盘：已停止全部正在播放的音效");
+                SetStatus(Lang.T("轮盘：已停止全部正在播放的音效", "Wheel: stopped all playing sounds"));
             }
-            else if (emptySlot) SetStatus("轮盘：这一格还没有安排音效（右键音效 →「轮盘位置」可指定）");
-            else SetStatus("轮盘：没有选中（光标在圆心或圆外，未播放）");
+            else if (emptySlot) SetStatus(Lang.T("轮盘：这一格还没有安排音效（右键音效 →「轮盘位置」可指定）", "Wheel: this slot has no sound (right-click a sound → “Wheel slot”)"));
+            else SetStatus(Lang.T("轮盘：没有选中（光标在圆心或圆外，未播放）", "Wheel: nothing selected (cursor is at the centre or outside; nothing played)"));
         }
 
         private void CloseWheel()
@@ -4117,8 +4174,8 @@ namespace SoundBoardApp
         {
             if (btnSettings == null) return;
             string s = (wheelVk == 0)
-                ? "设置：轮盘已关闭"
-                : "设置：轮盘长按 " + HotkeyUtil.KeyName(wheelVk) + "，直径 " + wheelSize + " px，不透明度 " + wheelOpacity + "%";
+                ? Lang.T("设置：轮盘已关闭", "Settings: wheel off")
+                : Lang.T("设置：轮盘长按 ", "Settings: wheel hold ") + HotkeyUtil.KeyName(wheelVk) + Lang.T("，直径 ", ", size ") + wheelSize + Lang.T(" px，不透明度 ", " px, opacity ") + wheelOpacity + "%";
             tips.SetToolTip(btnSettings, s);
         }
 
@@ -4147,14 +4204,14 @@ namespace SoundBoardApp
                 SaveConfig();
                 UpdateSettingsTip();
                 string padMsg = (padButton == 0)
-                    ? "手柄已关闭"
-                    : "手柄 " + XInput.ButtonName(padButton) + " + " + (padStickRight ? "右摇杆" : "左摇杆");
+                    ? Lang.T("手柄已关闭", "Gamepad off")
+                    : Lang.T("手柄 ", "Gamepad ") + XInput.ButtonName(padButton) + " + " + (padStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick"));
                 string msg = (wheelVk == 0)
-                    ? "设置已保存（轮盘已关闭）"
-                    : "设置已保存：轮盘长按 " + HotkeyUtil.KeyName(wheelVk) + "，" + wheelSlots + " 格"
-                        + (wheelStop ? "" : "（不放全停）") + "，直径 "
-                        + wheelSize + " px，不透明度 " + wheelOpacity + "%；" + padMsg;
-                SetStatus(msg + (closeToTray ? "；点关闭收起到托盘" : "；点关闭直接退出"));
+                    ? Lang.T("设置已保存（轮盘已关闭）", "Settings saved (wheel off)")
+                    : Lang.T("设置已保存：轮盘长按 ", "Settings saved: wheel hold ") + HotkeyUtil.KeyName(wheelVk) + Lang.T("，", ", ") + wheelSlots + Lang.T(" 格", "")
+                        + (wheelStop ? "" : Lang.T("（不放全停）", " (no stop-all slot)")) + Lang.T("，直径 ", ", size ")
+                        + wheelSize + Lang.T(" px，不透明度 ", " px, opacity ") + wheelOpacity + "%；" + padMsg;
+                SetStatus(msg + (closeToTray ? Lang.T("；点关闭收起到托盘", "; close button minimizes to tray") : Lang.T("；点关闭直接退出", "; close button exits")));
             }
             dlg.Dispose();
         }
@@ -4164,7 +4221,7 @@ namespace SoundBoardApp
             SoundItem it = soundList.SelectedItem;
             if (it == null)
             {
-                SetStatus("请先在列表里选中一个音效，再设置热键");
+                SetStatus(Lang.T("请先在列表里选中一个音效，再设置热键", "Select a sound in the list first, then set its hotkey"));
                 return;
             }
             UnregisterAll();
@@ -4188,9 +4245,9 @@ namespace SoundBoardApp
             RefreshAll();
             SaveConfig();
             string fail = RegisterAll();
-            if (fail != null) SetStatus("热键注册失败，已被其它程序占用：" + fail);
-            else if (it.Vk == 0) SetStatus("已清除「" + it.Name + "」的热键");
-            else SetStatus("「" + it.Name + "」的热键已设为 " + HotkeyUtil.Format(it.Mods, it.Vk) + "，在任何软件中都能用");
+            if (fail != null) SetStatus(Lang.T("热键注册失败，已被其它程序占用：", "Hotkey registration failed — already used by another app: ") + fail);
+            else if (it.Vk == 0) SetStatus(Lang.T("已清除「", "Cleared the hotkey for “") + it.Name + Lang.T("」的热键", "”"));
+            else SetStatus(Lang.T("「", "“") + it.Name + Lang.T("」的热键已设为 ", "” hotkey set to ") + HotkeyUtil.Format(it.Mods, it.Vk) + Lang.T("，在任何软件中都能用", ", works in any app"));
         }
 
         // ---------------- 热键 ----------------
@@ -4204,10 +4261,10 @@ namespace SoundBoardApp
                 if (it.Vk == 0) continue;
                 if (!string.Equals(it.Group, currentGroup, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!RegisterHotKey(Handle, it.Id, it.Mods | MOD_NOREPEAT, it.Vk))
-                    failed.Add(it.Name + "（" + HotkeyUtil.Format(it.Mods, it.Vk) + "）");
+                    failed.Add(it.Name + Lang.T("（", "(") + HotkeyUtil.Format(it.Mods, it.Vk) + Lang.T("）", ")"));
             }
             if (failed.Count == 0) return null;
-            return string.Join("，", failed.ToArray());
+            return string.Join(Lang.T("，", ", "), failed.ToArray());
         }
 
         private void UnregisterAll()
@@ -4237,7 +4294,7 @@ namespace SoundBoardApp
         {
             if (groupList.Count < 2)
             {
-                SetStatus("现在只有一个分组，点左下角「新建分组」可以再建一组");
+                SetStatus(Lang.T("现在只有一个分组，点左下角「新建分组」可以再建一组", "Only one group exists; click “New group” at the bottom-left to add another"));
                 return;
             }
             int idx = IndexOfGroup(currentGroup);
@@ -4300,6 +4357,7 @@ namespace SoundBoardApp
                 lines.Add("PB\t" + padButton);
                 lines.Add("PS\t" + (padStickRight ? "1" : "0"));
                 lines.Add("WT\t" + (wheelStop ? "1" : "0"));
+                lines.Add("LG\t" + (Lang.En ? "en" : "cn"));
                 StringBuilder gline = new StringBuilder("G");
                 foreach (string g in groupList) gline.Append("\t" + B64(g));
                 lines.Add(gline.ToString());
@@ -4312,7 +4370,7 @@ namespace SoundBoardApp
             }
             catch (Exception ex)
             {
-                SetStatus("保存配置失败：" + ex.Message);
+                SetStatus(Lang.T("保存配置失败：", "Failed to save settings: ") + ex.Message);
             }
         }
 
@@ -4383,6 +4441,11 @@ namespace SoundBoardApp
                         if (p.Length >= 2) wheelStop = (p[1] == "1");
                         continue;
                     }
+                    if (p[0] == "LG")
+                    {
+                        if (p.Length >= 2) Lang.En = (p[1].Trim() == "en");
+                        continue;
+                    }
                     if (p[0] == "P")
                     {
                         continue;   // 旧版的手柄总开关，现在由「手柄键 = 0」表示关闭
@@ -4440,7 +4503,7 @@ namespace SoundBoardApp
             }
             catch (Exception ex)
             {
-                SetStatus("读取配置失败：" + ex.Message);
+                SetStatus(Lang.T("读取配置失败：", "Failed to read settings: ") + ex.Message);
             }
         }
     }
@@ -4464,7 +4527,7 @@ namespace SoundBoardApp
 
             if (!createdNew)
             {
-                MessageBox.Show("音效板已经在运行了（图标在右下角托盘里）。\r\n想打开窗口的话，双击那个托盘图标就行。", "音效板",
+                MessageBox.Show(Lang.T("音效板已经在运行了（图标在右下角托盘里）。\r\n想打开窗口的话，双击那个托盘图标就行。", "SoundBoard is already running (icon in the tray).\r\nDouble-click the tray icon to open the window."), Lang.T("音效板", "SoundBoard"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -4478,7 +4541,7 @@ namespace SoundBoardApp
             }
             catch (Exception ex)
             {
-                MessageBox.Show("程序启动失败：" + ex.Message, "音效板", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Lang.T("程序启动失败：", "Startup failed: ") + ex.Message, Lang.T("音效板", "SoundBoard"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

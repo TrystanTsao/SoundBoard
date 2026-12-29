@@ -17,6 +17,7 @@ A tiny desktop soundboard: dark UI, a single portable exe, no installer. Pin you
 - **Gamepad**: an XInput controller can open the wheel too — pick the button, choose left or right stick for slice selection
 - **Tray & window**: minimize to the tray so it doesn't take a taskbar slot; choose whether the close button minimizes or exits; optional run-at-login and always-on-top
 - **UI**: fully owner-drawn dark theme in the spirit of Soundpad, with search box, volume slider and a bottom hotkey bar
+- **Chinese / English UI**: one click in Settings switches the whole interface (buttons, menus, status bar, wheel labels, dialogs); restart to apply. Your imported sound names and group names stay as they are
 
 ## Screenshots
 
@@ -27,6 +28,12 @@ Hold the wheel key, aim with the cursor, release to play (here "Gunshot" is high
 Every setting lives in one place:
 
 ![Settings](screenshots/settings.png)
+
+The interface switches between Chinese and English (Settings → Language, then restart):
+
+![English UI](screenshots/main_en.png)
+
+![English settings](screenshots/settings_en.png)
 
 ## Quick start
 
