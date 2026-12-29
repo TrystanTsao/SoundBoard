@@ -37,7 +37,7 @@ The interface switches between Chinese and English (Settings → Language, then 
 
 ## Quick start
 
-1. Download `SoundBoard.exe` from [Releases](https://github.com/TrystanTsao/SoundBoard/releases/latest) and double-click it. Portable — settings are stored next to the exe in `soundboard.cfg`
+1. Download `SoundBoard_v1.1.1.exe` from [Releases](https://github.com/TrystanTsao/SoundBoard/releases/latest) and double-click it. Portable — settings are stored next to the exe in `soundboard.cfg`
 2. Click **Import** (or drag audio files into the window); double-click a row to preview it
 3. Select a sound → right-click → **Set hotkey** → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
 4. For the wheel: open **Settings** → click the wheel-key field → press a key you rarely use (default is hold Alt)
@@ -69,7 +69,7 @@ The interface switches between Chinese and English (Settings → Language, then 
 # 1. Get NAudio.dll from the NAudio 1.8.5 NuGet package (lib/net35/NAudio.dll)
 # 2. Compile with the csc that ships with Windows — Visual Studio is not required
 csc /target:winexe /optimize+ /codepage:65001 `
-    /out:SoundBoard.exe `
+    /out:SoundBoard_v1.1.1.exe `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     /r:NAudio.dll /resource:NAudio.dll,NAudio.dll `
     SoundBoard.cs
