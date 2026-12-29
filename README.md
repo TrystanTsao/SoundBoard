@@ -30,7 +30,7 @@ Windows 上一键播放音效的小工具。深色界面、单文件 exe、免�
 
 ## 快速上手
 
-1. 下载 `SoundBoard.exe` 双击运行。免安装，配置写在 exe 同目录的 `soundboard.cfg`
+1. 从 [Releases](https://github.com/TrystanTsao/SoundBoard/releases/latest) 下载 `SoundBoard.exe` 双击运行。免安装，配置写在 exe 同目录的 `soundboard.cfg`
 2. 点「导入」选音频，或把文件直接拖进窗口；双击列表里的条目可以先试听
 3. 选中一条 → 右键「设置热键」→ 按下 F1（建议用 F1–F12，或带 Ctrl / Alt 的组合键）
 4. 想用轮盘：点「设置」→ 点「轮盘键」→ 按一个不常用的键（默认是长按 Alt）

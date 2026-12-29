@@ -30,7 +30,7 @@ Every setting lives in one place:
 
 ## Quick start
 
-1. Download `SoundBoard.exe` and double-click it. Portable — settings are stored next to the exe in `soundboard.cfg`
+1. Download `SoundBoard.exe` from [Releases](https://github.com/TrystanTsao/SoundBoard/releases/latest) and double-click it. Portable — settings are stored next to the exe in `soundboard.cfg`
 2. Click **Import** (or drag audio files into the window); double-click a row to preview it
 3. Select a sound → right-click → **Set hotkey** → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
 4. For the wheel: open **Settings** → click the wheel-key field → press a key you rarely use (default is hold Alt)
