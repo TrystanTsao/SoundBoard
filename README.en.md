@@ -80,4 +80,4 @@ The full manual (Chinese, 14 sections, including wheel and gamepad troubleshooti
 
 ## License
 
-[MIT](LICENSE) © 2026 曹政
+[MIT](LICENSE) © 2026 Tsao Zheng
