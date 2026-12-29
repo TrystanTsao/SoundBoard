@@ -2,7 +2,7 @@
 
 [中文](README.md) | **English**
 
-A tiny desktop soundboard: dark UI, a single portable exe, no installer. Pin your sounds to global hotkeys and fire them with one key — it keeps working while a game, voice chat or streaming software is in the foreground.
+A tiny desktop soundboard: a dark studio-deck UI, a single portable exe, no installer. Pin your sounds to global hotkeys and fire them with one key — it keeps working while a game, voice chat or streaming software is in the foreground.
 
 ![Main window](screenshots/main.png)
 
@@ -16,12 +16,13 @@ A tiny desktop soundboard: dark UI, a single portable exe, no installer. Pin you
 - **Radial wheel**: hold a key, a wheel pops up, push the cursor into a slice and release to play it. 2–8 slices, adjustable diameter and opacity; each sound can be pinned to a specific slice, and the "Stop all" slice can be left out entirely
 - **Gamepad**: an XInput controller can open the wheel too — pick the button, choose left or right stick for slice selection
 - **Tray & window**: minimize to the tray so it doesn't take a taskbar slot; choose whether the close button minimizes or exits; optional run-at-login and always-on-top
-- **UI**: fully owner-drawn dark theme in the spirit of Soundpad, with search box, volume slider and a bottom hotkey bar
+- **UI (redesigned in v1.2)**: a fully owner-drawn dark studio deck with layered cards, semantic color, one type scale and a consistent vector icon set. The bottom Quick triggers deck draws a distinct waveform for every sound; playing tiles become live green level meters
+- **Accessibility & keyboard**: primary controls are Tab-focusable with visible focus rings; buttons, groups, the sound list, the trigger deck, switches and sliders all work from the keyboard; Windows UI Automation exposes named buttons, slider values and switch states
 - **Chinese / English UI**: one click in Settings switches the whole interface (buttons, menus, status bar, wheel labels, dialogs); restart to apply. Your imported sound names and group names stay as they are
 
 ## Screenshots
 
-Hold the wheel key, aim with the cursor, release to play (here "Gunshot" is highlighted):
+Hold the wheel key, move into a slice, then release to play (the blue slice is ready to play; the red slice silences every sound):
 
 ![Radial wheel](screenshots/wheel.png)
 
@@ -35,12 +36,16 @@ The interface switches between Chinese and English (Settings → Language, then 
 
 ![English settings](screenshots/settings_en.png)
 
+While a sound is playing, its play button turns into a stop button, the selected row stays blue, and the matching trigger tile lights up with animated green levels. If Windows animations are disabled, the bars stay still:
+
+![Playing state](screenshots/main_playing.png)
+
 ## Quick start
 
-1. Download `SoundBoard_v1.1.1.exe` from [Releases](https://github.com/TrystanTsao/SoundBoard/releases/latest) and double-click it. Portable — settings are stored next to the exe in `soundboard.cfg`
+1. Double-click `SoundBoard_v1.2.0.exe` in this folder (the compiled single-file build is included here and in the repository). Portable — settings are stored next to the exe in `soundboard.cfg`; the previous `SoundBoard_v1.1.1.exe` is still kept locally for rollback
 2. Click **Import** (or drag audio files into the window); double-click a row to preview it
-3. Select a sound → right-click → **Set hotkey** → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
-4. For the wheel: open **Settings** → click the wheel-key field → press a key you rarely use (default is hold Alt)
+3. Click a dashed **Not set** badge or an existing hotkey keycap in the list, or right-click → **Set hotkey…** → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
+4. For the wheel: open **Settings** → click the **Wheel key** field → press a key you rarely use (default is hold Alt)
 
 ## Requirements
 
@@ -58,10 +63,11 @@ The interface switches between Chinese and English (Settings → Language, then 
 ## How it's built
 
 - C# / WinForms with owner-drawn controls — no third-party UI library
+- Redesigned with the Apple HIG review-and-improvement approach: semantic roles, a clear type scale, grouped surfaces, visible focus and explicit state feedback. Contrast measurements, trade-offs and test notes are in [`DESIGN.md`](DESIGN.md) (Chinese)
 - Audio via NAudio 1.8.5 (`WaveOutEvent` for layered playback + `AudioFileReader`), embedded into the exe as a resource and loaded from memory, which is why the app ships as a single file
 - Global hotkeys through `RegisterHotKey` with `MOD_NOREPEAT`
 - The wheel uses a `WH_KEYBOARD_LL` hook that only observes (never blocks), a topmost non-activating window, and a 35 ms poll of which slice the cursor is over
-- Output is a single ~580 KB exe
+- Output is a single ~616 KB exe
 
 ## Building from source
 
@@ -69,7 +75,7 @@ The interface switches between Chinese and English (Settings → Language, then 
 # 1. Get NAudio.dll from the NAudio 1.8.5 NuGet package (lib/net35/NAudio.dll)
 # 2. Compile with the csc that ships with Windows — Visual Studio is not required
 csc /target:winexe /optimize+ /codepage:65001 `
-    /out:SoundBoard_v1.1.1.exe `
+    /out:SoundBoard_v1.2.0.exe `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     /r:NAudio.dll /resource:NAudio.dll,NAudio.dll `
     SoundBoard.cs
