@@ -4146,6 +4146,7 @@ namespace SoundBoardApp
         private string filterText = "";
 
         private Panel header;
+        private Bitmap headerAppIcon;
         private Panel searchWrap;
         private TextBox searchBox;
         private Label searchHint;
@@ -4219,6 +4220,21 @@ namespace SoundBoardApp
             {
                 Icon appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                 if (appIcon != null) this.Icon = appIcon;
+            }
+            catch { }
+
+            try
+            {
+                using (Stream icoRes = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"))
+                {
+                    if (icoRes != null)
+                    {
+                        using (Icon resIcon = new Icon(icoRes, 30, 30))
+                        {
+                            headerAppIcon = resIcon.ToBitmap();
+                        }
+                    }
+                }
             }
             catch { }
 
@@ -4563,13 +4579,21 @@ namespace SoundBoardApp
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Palette.Chrome);
             Rectangle logo = new Rectangle(18, 18, 30, 30);
-            Gfx.FillRoundGradient(g, logo, 9, Color.FromArgb(255, 10, 132, 255), Color.FromArgb(255, 67, 84, 235));
-            using (Pen edge = new Pen(Color.FromArgb(75, 255, 255, 255), 1f))
-            using (GraphicsPath path = Gfx.Round(logo, 9))
-                g.DrawPath(edge, path);
-            int[] heights = new int[] { 6, 11, 18, 13, 7 };
-            for (int i = 0; i < heights.Length; i++)
-                Gfx.FillRound(g, new Rectangle(23 + i * 4, 33 - heights[i] / 2, 3, heights[i]), 1, Color.White);
+            if (headerAppIcon != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(headerAppIcon, logo);
+            }
+            else
+            {
+                Gfx.FillRoundGradient(g, logo, 9, Color.FromArgb(255, 10, 132, 255), Color.FromArgb(255, 67, 84, 235));
+                using (Pen edge = new Pen(Color.FromArgb(75, 255, 255, 255), 1f))
+                using (GraphicsPath path = Gfx.Round(logo, 9))
+                    g.DrawPath(edge, path);
+                int[] heights = new int[] { 6, 11, 18, 13, 7 };
+                for (int i = 0; i < heights.Length; i++)
+                    Gfx.FillRound(g, new Rectangle(23 + i * 4, 33 - heights[i] / 2, 3, heights[i]), 1, Color.White);
+            }
 
             // 宽度足够时显示字标；窄窗口只保留品牌标记，把空间让给工具操作。
             if (header.ClientSize.Width >= 1060)
