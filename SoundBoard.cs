@@ -17,8 +17,8 @@ using NAudio.Wave;
 [assembly: AssemblyProduct("SoundBoard")]
 [assembly: AssemblyCompany("Tsao Zheng")]
 [assembly: AssemblyCopyright("Copyright © 2026 Tsao Zheng")]
-[assembly: AssemblyVersion("1.4.1.0")]
-[assembly: AssemblyFileVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.5.8.0")]
+[assembly: AssemblyFileVersion("1.5.8.0")]
 
 namespace SoundBoardApp
 {
@@ -395,6 +395,26 @@ namespace SoundBoardApp
         public static readonly Font DialogKey      = new Font("Consolas", 18F, FontStyle.Bold);
         public static readonly Font WheelName      = new Font(UiFamily, 11F, FontStyle.Bold);
         public static readonly Font WheelNameHot   = new Font(UiFamily, 12F, FontStyle.Bold);
+    }
+
+    // 按给定宽度量出文字换行后实际需要多高，避免对话框里的说明被裁剪。
+    internal static class TextMeasure
+    {
+        public static int Height(string text, Font font, int width)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            Size s = TextRenderer.MeasureText(text, font, new Size(width, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            return s.Height + 4;
+        }
+
+        public static int Width(string text, Font font)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            Size s = TextRenderer.MeasureText(text, font, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            return s.Width;
+        }
     }
 
     // Windows“显示动画”关闭时，用静态电平条替代持续的播放动画。
@@ -1647,9 +1667,22 @@ namespace SoundBoardApp
         private List<SoundItem> selection = new List<SoundItem>();
         private int hoverIndex = -1;
         private bool hotkeyHover = false;
+        private bool durHover = false;
+        private bool wheelHover = false;
+        private SoundItem slotMenuTarget = null;
+        private int slotMenuX = 0;
+        private int slotMenuTop = 0;
         private int scroll = 0;
         private int anchorIndex = -1;
         private bool filtered = false;
+
+        // 拖动排序：按住一行上下拖，松手落到新位置
+        private int dragIndex = -1;
+        private bool dragging = false;
+        private Point dragStart = Point.Empty;
+        private Point dragPoint = Point.Empty;
+        private int dropIndex = -1;
+        private DateTime lastAutoScroll = DateTime.MinValue;
 
         public const int RowH = 46;
         public const int HeadH = 40;
@@ -1662,6 +1695,7 @@ namespace SoundBoardApp
         public event Action SelectionChanged;
         public event Action DeleteRequested;
         public event Action HotkeyRequested;
+        public event Action<SoundItem, SoundItem, bool> ReorderRequested;   // 被拖项、参照项、是否插到参照项之后
 
         public int WheelSlots = 8;   // 轮盘一共几格，决定「轮盘位置」子菜单能选到第几格
         public bool WheelStop = true; // 轮盘最后一格是否放「全停」
@@ -1739,14 +1773,137 @@ namespace SoundBoardApp
             get { return Math.Max(0, items.Count * RowH + HeadH - Height); }
         }
 
+        // ------------- 时长列宽度：按当前内容里最长的那串算，避免「1s / 1:57」被裁 -------------
+
+        private int durWidth = 80;
+        private int durSig = int.MinValue;
+
+        private static string DurText(SoundItem it)
+        {
+            if (it.LimitSeconds > 0) return it.LimitSeconds + "s / " + DurationReader.Format(it.Seconds);
+            return DurationReader.Format(it.Seconds);
+        }
+
+        private void EnsureDurWidth()
+        {
+            int sig = items.Count * 17;
+            for (int i = 0; i < items.Count; i++)
+            {
+                SoundItem s = items[i];
+                sig = unchecked(sig * 31 + s.Id * 7 + s.LimitSeconds * 131 + (s.Seconds & 0xFFFF));
+            }
+            if (sig == durSig) return;
+            durSig = sig;
+            int w = 80;
+            for (int i = 0; i < items.Count; i++)
+            {
+                int m = TextMeasure.Width(DurText(items[i]), Fonts.Numeric) + 10;
+                if (m > w) w = m;
+            }
+            if (w > 148) w = 148;
+            durWidth = w;
+        }
+
+        private const int ColGap = 14;      // 时长 / 热键 / 轮盘 三列之间的统一间距
+        private int hotWidth = 106;
+        private int wheelWidth = 78;
+        private int rightSig = int.MinValue;
+
+        // 热键列、轮盘列的宽度按内容实测（键帽比固定 106 窄时会留下空白，视觉上两处间距就不一样了）
+        private void EnsureRightWidths()
+        {
+            int sig = items.Count * 13;
+            for (int i = 0; i < items.Count; i++)
+            {
+                SoundItem s = items[i];
+                sig = unchecked(sig * 31 + s.Id * 3 + s.Vk * 17 + s.Mods * 7 + s.WheelSlot * 11);
+            }
+            if (sig == rightSig) return;
+            rightSig = sig;
+
+            int hw = TextMeasure.Width(Lang.T("未设置", "Not set"), Fonts.Caption) + 20;
+            int pw = TextMeasure.Width(Lang.T("自动", "Auto"), Fonts.Caption) + 18;
+            for (int i = 0; i < items.Count; i++)
+            {
+                SoundItem s = items[i];
+                string hk = HotkeyUtil.Format(s.Mods, s.Vk);
+                if (hk.Length > 0)
+                {
+                    int m = TextMeasure.Width(hk, Fonts.Keycap) + 20;
+                    if (m > hw) hw = m;
+                }
+                int m2 = TextMeasure.Width(SlotText(s), Fonts.Caption) + 18;
+                if (m2 > pw) pw = m2;
+            }
+            // 至少放得下两个表头文字
+            int headHot = TextMeasure.Width(Lang.T("热键", "Hotkey"), Fonts.Caption) + 12;
+            int headWheel = TextMeasure.Width(Lang.T("轮盘", "Wheel"), Fonts.Caption) + 12;
+            if (hw < headHot) hw = headHot;
+            if (pw < headWheel) pw = headWheel;
+            if (hw > 208) hw = 208;
+            if (pw > 132) pw = 132;
+            hotWidth = hw;
+            wheelWidth = pw;
+        }
+
+        // 三列统一成同一宽度并居中对齐，表头的「时长 / 热键 / 轮盘」才会等距
+        private int ColWidth()
+        {
+            int w = durWidth;
+            if (hotWidth > w) w = hotWidth;
+            if (wheelWidth > w) w = wheelWidth;
+            if (w < 94) w = 94;
+            if (w > 156) w = 156;
+            return w;
+        }
+
+        private Rectangle WheelRect()
+        {
+            int cw = ColWidth();
+            return new Rectangle(Width - 24 - cw, 0, cw, RowH);
+        }
+
         private void Columns(out Rectangle rIdx, out Rectangle rName, out Rectangle rDur, out Rectangle rHot)
         {
-            int right = Width - 24;
-            int hotW = 106;
-            rHot = new Rectangle(right - hotW, 0, hotW, RowH);
-            rDur = new Rectangle(rHot.Left - 86, 0, 72, RowH);
+            EnsureDurWidth();
+            EnsureRightWidths();
+            int cw = ColWidth();
+            Rectangle rWheel = new Rectangle(Width - 24 - cw, 0, cw, RowH);
+            rHot = new Rectangle(rWheel.Left - ColGap - cw, 0, cw, RowH);
+            rDur = new Rectangle(rHot.Left - ColGap - cw, 0, cw, RowH);
             rIdx = new Rectangle(20, 0, 24, RowH);
             rName = new Rectangle(108, 0, Math.Max(40, rDur.Left - 108 - 16), RowH);
+        }
+
+        private void DrawHeader(Graphics g)
+        {
+            Rectangle rIdx, rName, rDur, rHot;
+            Columns(out rIdx, out rName, out rDur, out rHot);
+            Rectangle card = new Rectangle(0, 0, Width - 1, Height - 1);
+
+            // 只把卡片顶部圆角那一条重新铺成底色，把溢出到表头带的行文字盖掉。
+            using (GraphicsPath hp = Gfx.Round(card, 14))
+            using (Region hr = new Region(hp))
+            using (SolidBrush hb = new SolidBrush(Palette.CardBg))
+            {
+                hr.Intersect(new Rectangle(0, 0, Width, HeadH));
+                g.FillRegion(hb, hr);
+            }
+
+            TextRenderer.DrawText(g, "#", Fonts.Caption, new Rectangle(rIdx.X, 0, rIdx.Width, HeadH), Palette.Faint,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Lang.T("名称", "Name"), Fonts.Caption, new Rectangle(rName.X, 0, rName.Width, HeadH), Palette.Faint,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Lang.T("时长", "Length"), Fonts.Caption, new Rectangle(rDur.X, 0, rDur.Width, HeadH), Palette.Faint,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Lang.T("热键", "Hotkey"), Fonts.Caption, new Rectangle(rHot.X, 0, rHot.Width, HeadH), Palette.Faint,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            Rectangle rWheel = WheelRect();
+            TextRenderer.DrawText(g, Lang.T("轮盘", "Wheel"), Fonts.Caption, new Rectangle(rWheel.X, 0, rWheel.Width, HeadH), Palette.Faint,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            using (Pen sep = new Pen(Palette.Divider))
+                g.DrawLine(sep, 18, HeadH - 1, Width - 18, HeadH - 1);
+            Gfx.StrokeRound(g, card, 14, Palette.Border, 1f);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1762,17 +1919,7 @@ namespace SoundBoardApp
 
             Rectangle rIdx, rName, rDur, rHot;
             Columns(out rIdx, out rName, out rDur, out rHot);
-
-            TextRenderer.DrawText(g, "#", Fonts.Caption, new Rectangle(rIdx.X, 0, rIdx.Width, HeadH), Palette.Faint,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, Lang.T("名称", "Name"), Fonts.Caption, new Rectangle(rName.X, 0, rName.Width, HeadH), Palette.Faint,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, Lang.T("时长", "Length"), Fonts.Caption, new Rectangle(rDur.X, 0, rDur.Width, HeadH), Palette.Faint,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, Lang.T("热键", "Hotkey"), Fonts.Caption, new Rectangle(rHot.X, 0, rHot.Width, HeadH), Palette.Faint,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
-            using (Pen sep = new Pen(Palette.Divider))
-                g.DrawLine(sep, 18, HeadH - 1, Width - 18, HeadH - 1);
+            DrawHeader(g);
 
             if (items.Count == 0)
             {
@@ -1796,6 +1943,18 @@ namespace SoundBoardApp
                 bool playing = AudioEngine.IsPlaying(it.Id);
                 bool hovered = (hoverIndex == i);
                 Rectangle rowBg = new Rectangle(10, top + 2, Width - 20, RowH - 4);
+
+                // 正在被拖走的那一行留成虚线空位，落点用蓝色插入线表示
+                if (dragging && i == dragIndex)
+                {
+                    using (Pen dp = new Pen(Palette.ControlBorder, 1.2f))
+                    using (GraphicsPath path = Gfx.Round(rowBg, 10))
+                    {
+                        dp.DashStyle = DashStyle.Dash;
+                        g.DrawPath(dp, path);
+                    }
+                    continue;
+                }
 
                 // 选中＝蓝色底板 + 描边 + 加粗名称；播放＝绿色底板 + 停止按钮 + 绿色名称。
                 if (sel)
@@ -1822,7 +1981,7 @@ namespace SoundBoardApp
                 // 行首是明确的圆形播放/停止控件，命中区 48×46，形状与颜色同时表达状态。
                 int cy = top + RowH / 2;
                 Rectangle circle = new Rectangle(PlayCx - 15, cy - 15, 30, 30);
-                bool playHover = hovered && !hotkeyHover;
+                bool playHover = hovered && !hotkeyHover && !durHover && !wheelHover;
                 if (playing)
                 {
                     Color gf = playHover ? Palette.PlayGlyphHover : Palette.PlayText;
@@ -1856,16 +2015,13 @@ namespace SoundBoardApp
                     playing ? Palette.PlayText : Palette.Text,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                // 时长（若设了播放时长，显示 限制/总长）
-                string durText;
-                if (it.LimitSeconds > 0)
-                    durText = it.LimitSeconds + "s / " + DurationReader.Format(it.Seconds);
-                else
-                    durText = DurationReader.Format(it.Seconds);
+                // 时长（若设了播放时长，显示 限制/总长）。点这一格就能改播放时长。
+                string durText = DurText(it);
+                bool durHot = hovered && durHover;
                 TextRenderer.DrawText(g, durText, Fonts.Numeric,
                     new Rectangle(rDur.X, top, rDur.Width, RowH),
-                    it.LimitSeconds > 0 ? Palette.Warning : Palette.Dim,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
+                    durHot ? Palette.AccentText : (it.LimitSeconds > 0 ? Palette.Warning : Palette.Dim),
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
 
                 // 热键列本身可点击：已设置显示键帽，未设置显示虚线“＋ 未设置”提示。
                 string hk = HotkeyUtil.Format(it.Mods, it.Vk);
@@ -1877,7 +2033,7 @@ namespace SoundBoardApp
                     Size hsz = TextRenderer.MeasureText(g, hk, Fonts.Keycap, new Size(4096, 128),
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                     int bw = Math.Min(rHot.Width, hsz.Width + 20);
-                    Rectangle br = new Rectangle(rHot.X, badgeY, bw, badgeH);
+                    Rectangle br = new Rectangle(rHot.X + (rHot.Width - bw) / 2, badgeY, bw, badgeH);
                     Color topC = hotHover ? Palette.KeycapTopHot : Palette.KeycapTop;
                     Color bottomC = hotHover ? Palette.KeycapBottomHot : Palette.KeycapBottom;
                     Gfx.FillRoundGradient(g, br, 7, topC, bottomC);
@@ -1892,7 +2048,7 @@ namespace SoundBoardApp
                     Size hsz = TextRenderer.MeasureText(g, hint, Fonts.Caption, new Size(4096, 128),
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
                     int bw = Math.Min(rHot.Width, hsz.Width + 20);
-                    Rectangle br = new Rectangle(rHot.X, badgeY, bw, badgeH);
+                    Rectangle br = new Rectangle(rHot.X + (rHot.Width - bw) / 2, badgeY, bw, badgeH);
                     Gfx.FillRound(g, br, 7, sel ? Palette.KeycapSelBg : Palette.KeycapBg);
                     using (Pen dash = new Pen(hotHover ? Palette.Accent : Palette.ControlBorder, 1f))
                     using (GraphicsPath path = Gfx.Round(br, 7))
@@ -1903,9 +2059,62 @@ namespace SoundBoardApp
                     TextRenderer.DrawText(g, hint, Fonts.Caption, br, hotHover ? Palette.Text : (sel ? Palette.AccentText : Palette.Faint),
                         TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
                 }
+
+                // 轮盘格位：点这一格就能指定这条音频进轮盘第几格，或者干脆不进轮盘
+                Rectangle wcol = WheelRect();
+                string slotText = SlotText(it);
+                Size wsz = TextRenderer.MeasureText(g, slotText, Fonts.Caption, new Size(4096, 128),
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                int wbw = Math.Min(wcol.Width, wsz.Width + 18);
+                Rectangle wbr = new Rectangle(wcol.X + (wcol.Width - wbw) / 2, badgeY, wbw, badgeH);
+                bool wheelHot = hovered && wheelHover;
+                if (it.WheelSlot != -2)
+                {
+                    bool chosen = it.WheelSlot >= 0;
+                    Gfx.FillRoundGradient(g, wbr, 7,
+                        chosen ? Palette.AccentHover : Palette.KeycapTop,
+                        chosen ? Palette.AccentFill : Palette.KeycapBottom);
+                    Gfx.StrokeRound(g, new Rectangle(wbr.X, wbr.Y, wbr.Width - 1, wbr.Height - 1), 7,
+                        (chosen || wheelHot) ? Palette.Accent : Palette.BadgeBorder, 1f);
+                    TextRenderer.DrawText(g, slotText, Fonts.Caption, wbr,
+                        chosen ? Color.White : Palette.BadgeText,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+                }
+                else
+                {
+                    Gfx.FillRound(g, wbr, 7, Palette.KeycapBg);
+                    using (Pen wp = new Pen(wheelHot ? Palette.Accent : Palette.ControlBorder, 1f))
+                    using (GraphicsPath wpath = Gfx.Round(wbr, 7))
+                    {
+                        wp.DashStyle = DashStyle.Dash;
+                        g.DrawPath(wp, wpath);
+                    }
+                    TextRenderer.DrawText(g, slotText, Fonts.Caption, wbr, wheelHot ? Palette.Text : Palette.Faint,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+                }
+            }
+
+            // 拖动落点：一条蓝色插入线 + 左端圆点
+            if (dragging && dropIndex >= 0)
+            {
+                int lineY = HeadH + dropIndex * RowH - scroll;
+                if (lineY < HeadH + 2) lineY = HeadH + 2;
+                if (lineY > Height - 4) lineY = Height - 4;
+                using (Pen p = new Pen(Palette.Accent, 2.4f))
+                {
+                    p.StartCap = LineCap.Round;
+                    p.EndCap = LineCap.Round;
+                    g.DrawLine(p, 26, lineY, Width - 22, lineY);
+                }
+                using (SolidBrush b = new SolidBrush(Palette.Accent))
+                    g.FillEllipse(b, 19f, lineY - 3.5f, 7f, 7f);
             }
 
             g.Restore(clipState);
+
+            // 表头最后重绘一次：TextRenderer 走 GDI，不受 SetClip 约束，
+            // 列表滚动时首行文字会画进表头带，只能用卡片底色盖回去。
+            DrawHeader(g);
 
             // 滚动条
             if (MaxScroll > 0)
@@ -1930,6 +2139,24 @@ namespace SoundBoardApp
                 {
                     Gfx.StrokeRound(g, new Rectangle(3, 3, Width - 7, Height - 7), 12, Palette.Accent, 1.6f);
                 }
+            }
+
+            // 拖动时跟着鼠标走的小标签，写清正在移动的是哪一条
+            if (dragging && dragIndex >= 0 && dragIndex < items.Count)
+            {
+                string nm = items[dragIndex].Name;
+                SizeF mf = g.MeasureString(nm, Fonts.BodyStrong);
+                int bw = Math.Min(340, Math.Max(92, (int)Math.Ceiling(mf.Width) + 26));
+                int bx = dragPoint.X + 14;
+                int by = dragPoint.Y + 10;
+                if (bx + bw > Width - 6) bx = Math.Max(6, Width - bw - 6);
+                if (by + 30 > Height - 6) by = dragPoint.Y - 36;
+                if (by < 4) by = 4;
+                Rectangle gr = new Rectangle(bx, by, bw, 30);
+                Gfx.FillRound(g, gr, 8, Color.FromArgb(240, Palette.CardBg));
+                Gfx.StrokeRound(g, new Rectangle(gr.X, gr.Y, gr.Width - 1, gr.Height - 1), 8, Palette.Accent, 1.2f);
+                TextRenderer.DrawText(g, nm, Fonts.BodyStrong, new Rectangle(gr.X + 12, gr.Y, gr.Width - 24, gr.Height), Palette.Text,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
 
@@ -1985,14 +2212,40 @@ namespace SoundBoardApp
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
+            // 拖动排序优先：移动超过 4 像素才算拖动，松手前可以改落点
+            if (dragIndex >= 0 && (e.Button & MouseButtons.Left) != 0)
+            {
+                if (!dragging && (Math.Abs(e.X - dragStart.X) > 4 || Math.Abs(e.Y - dragStart.Y) > 4))
+                {
+                    dragging = true;
+                    Cursor = Cursors.SizeAll;
+                }
+                if (dragging)
+                {
+                    dragPoint = e.Location;
+                    AutoScrollForDrag(e.Y);
+                    int di = DropIndexAt(e.Y);
+                    if (di != dropIndex)
+                    {
+                        dropIndex = di;
+                        Invalidate();
+                    }
+                    return;
+                }
+            }
             int h = IndexAt(e.Location);
             Rectangle rIdx, rName, rDur, rHot;
             Columns(out rIdx, out rName, out rDur, out rHot);
             bool hh = h >= 0 && e.X >= rHot.Left && e.X < rHot.Right;
-            if (h != hoverIndex || hh != hotkeyHover)
+            bool dh = h >= 0 && e.X >= rDur.Left && e.X < rHot.Left;
+            Rectangle wcol = WheelRect();
+            bool wh = h >= 0 && e.X >= wcol.Left && e.X < Width;
+            if (h != hoverIndex || hh != hotkeyHover || dh != durHover || wh != wheelHover)
             {
                 hoverIndex = h;
                 hotkeyHover = hh;
+                durHover = dh;
+                wheelHover = wh;
                 Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
                 Invalidate();
             }
@@ -2003,6 +2256,8 @@ namespace SoundBoardApp
         {
             hoverIndex = -1;
             hotkeyHover = false;
+            durHover = false;
+            wheelHover = false;
             Invalidate();
             base.OnMouseLeave(e);
         }
@@ -2013,6 +2268,36 @@ namespace SoundBoardApp
             int idx = (p.Y - HeadH + scroll) / RowH;
             if (idx >= 0 && idx < items.Count) return idx;
             return -1;
+        }
+
+        // 拖动落点：返回值是「插到第几个之前」（0 … items.Count）
+        private int DropIndexAt(int y)
+        {
+            int rel = y - HeadH + scroll;
+            if (rel < 0) return 0;
+            int idx = rel / RowH;
+            if (idx >= items.Count) return items.Count;
+            int within = rel - idx * RowH;
+            int target = idx + (within > RowH / 2 ? 1 : 0);
+            if (target < 0) target = 0;
+            if (target > items.Count) target = items.Count;
+            return target;
+        }
+
+        // 拖到列表上下边缘时自己滚，避免长列表没法拖到看不见的地方
+        private void AutoScrollForDrag(int y)
+        {
+            if (DateTime.Now - lastAutoScroll < TimeSpan.FromMilliseconds(110)) return;
+            if (y < HeadH + 12 && scroll > 0)
+            {
+                scroll = Math.Max(0, scroll - RowH);
+                lastAutoScroll = DateTime.Now;
+            }
+            else if (y > Height - 14 && scroll < MaxScroll)
+            {
+                scroll = Math.Min(MaxScroll, scroll + RowH);
+                lastAutoScroll = DateTime.Now;
+            }
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -2042,6 +2327,23 @@ namespace SoundBoardApp
                 if (HotkeyRequested != null) HotkeyRequested();
                 return;
             }
+            // 点时长列 = 直接给这一条设播放时长（含右侧留白，避开名称列末尾）
+            if (e.Button == MouseButtons.Left && idx >= 0 && e.X >= rDur.Left && e.X < rHot.Left)
+            {
+                SelectSingle(idx);
+                EditLimit(items[idx]);
+                return;
+            }
+            // 点轮盘列 = 选这条音频进轮盘的哪一格（菜单放到松手时弹，免得被这次松手立刻关掉）
+            Rectangle wcolClick = WheelRect();
+            if (e.Button == MouseButtons.Left && idx >= 0 && e.X >= wcolClick.Left)
+            {
+                SelectSingle(idx);
+                slotMenuTarget = items[idx];
+                slotMenuX = wcolClick.X;
+                slotMenuTop = HeadH + idx * RowH - scroll;
+                return;
+            }
             if (e.Button == MouseButtons.Left)
             {
                 if (idx >= 0)
@@ -2063,6 +2365,13 @@ namespace SoundBoardApp
                     else
                     {
                         SelectSingle(idx);
+                        // 单击选中之后按住不放可以上下拖，松手落到新位置
+                        dragIndex = idx;
+                        dragStart = e.Location;
+                        dragPoint = e.Location;
+                        dragging = false;
+                        dropIndex = -1;
+                        Capture = true;
                         return;
                     }
                     if (SelectionChanged != null) SelectionChanged();
@@ -2082,8 +2391,55 @@ namespace SoundBoardApp
             Invalidate();
         }
 
+        // 松手：把拖动结果翻译成「移到某个元素之前 / 之后」，交给 MainForm 改全局顺序
+        private void CommitReorder(int from, int insertBefore)
+        {
+            if (from < 0 || from >= items.Count) return;
+            if (insertBefore < 0) return;
+            if (insertBefore == from || insertBefore == from + 1) return;   // 落回原位，不动
+            SoundItem src = items[from];
+            SoundItem anchor;
+            bool after;
+            if (insertBefore >= items.Count)
+            {
+                anchor = items[items.Count - 1];
+                after = true;
+            }
+            else
+            {
+                anchor = items[insertBefore];
+                after = false;
+            }
+            if (anchor == null || anchor == src) return;
+            if (ReorderRequested != null) ReorderRequested(src, anchor, after);
+        }
+
         protected override void OnMouseUp(MouseEventArgs e)
         {
+            if (e.Button == MouseButtons.Left && slotMenuTarget != null)
+            {
+                SoundItem target = slotMenuTarget;
+                slotMenuTarget = null;
+                ShowSlotMenu(target, slotMenuX, slotMenuTop);
+                base.OnMouseUp(e);
+                return;
+            }
+            if (e.Button == MouseButtons.Left && (dragging || dragIndex >= 0))
+            {
+                int from = dragIndex;
+                int ins = dropIndex;
+                bool wasDragging = dragging;
+                // 拖到控件外面很远再松手＝放弃这次移动
+                bool outside = e.Y < -60 || e.Y > Height + 60 || e.X < -60 || e.X > Width + 60;
+                dragging = false;
+                dragIndex = -1;
+                dropIndex = -1;
+                Capture = false;
+                Cursor = Cursors.Hand;
+                Invalidate();
+                if (wasDragging && !outside) CommitReorder(from, ins);
+                return;
+            }
             if (e.Button == MouseButtons.Right)
             {
                 int idx = IndexAt(e.Location);
@@ -2109,70 +2465,7 @@ namespace SoundBoardApp
                         else if (PlayRequested != null) PlayRequested(it);
                     };
                     m.Items.Add(miPlay);
-
-                    string curHk = HotkeyUtil.Format(it.Mods, it.Vk);
-                    ToolStripMenuItem miHotkey = new ToolStripMenuItem(
-                        curHk.Length > 0 ? Lang.T("设置热键…（当前 ", "Set hotkey… (current ") + curHk + Lang.T("）", ")") : Lang.T("设置热键…", "Set hotkey…"));
-                    miHotkey.Font = new Font(m.Font, FontStyle.Bold);
-                    miHotkey.Click += delegate { if (HotkeyRequested != null) HotkeyRequested(); };
-                    m.Items.Add(miHotkey);
-
-                    ToolStripMenuItem miDur = new ToolStripMenuItem(
-                        it.LimitSeconds > 0 ? Lang.T("播放时长（当前 ", "Play length (current ") + it.LimitSeconds + Lang.T(" 秒）", " s)") : Lang.T("播放时长（当前 完整）", "Play length (current: full)"));
-                    int[] presets = new int[] { 0, 1, 2, 3, 5, 10 };
-                    foreach (int sec in presets)
-                    {
-                        int cap = sec;
-                        ToolStripMenuItem one = new ToolStripMenuItem(sec == 0 ? Lang.T("完整播放", "Play in full") : Lang.T("只播前 ", "First ") + sec + Lang.T(" 秒", " s"));
-                        one.Checked = (it.LimitSeconds == sec);
-                        one.Click += delegate { SetLimit(it, cap); };
-                        miDur.DropDownItems.Add(one);
-                    }
-                    miDur.DropDownItems.Add(new ToolStripSeparator());
-                    ToolStripMenuItem miCustom = new ToolStripMenuItem(Lang.T("自定义秒数…", "Custom seconds…"));
-                    miCustom.Click += delegate
-                    {
-                        string cur = it.LimitSeconds.ToString();
-                        string input = TextInputDialog.AskText(this, Lang.T("设置播放时长", "Set play length"),
-                            Lang.T("只播放前几秒？（0 = 完整播放，可填小数如 1.5；当前文件长度 ", "Play only the first few seconds? (0 = play in full; decimals such as 1.5 are allowed. Current file length: ")
-                            + DurationReader.Format(it.Seconds) + Lang.T("）", ")"), cur);
-                        if (input == null) return;
-                        input = input.Trim();
-                        double dv;
-                        if (!double.TryParse(input, out dv) || dv < 0 || dv > 3600)
-                        {
-                            MessageBox.Show(Lang.T("请输入 0 到 3600 之间的秒数。", "Enter a number of seconds between 0 and 3600."), Lang.T("播放时长", "Play length"),
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return;
-                        }
-                        SetLimit(it, (int)Math.Round(dv));
-                    };
-                    miDur.DropDownItems.Add(miCustom);
-                    m.Items.Add(miDur);
-
-                    ToolStripMenuItem miSlot = new ToolStripMenuItem(
-                        it.WheelSlot == -2 ? Lang.T("轮盘位置（不进轮盘）", "Wheel slot (not in wheel)")
-                        : (it.WheelSlot >= 0 ? Lang.T("轮盘位置（第 ", "Wheel slot (") + (it.WheelSlot + 1) + Lang.T(" 格）", ")") : Lang.T("轮盘位置（自动）", "Wheel slot (auto)")));
-                    int usable = Math.Min(WheelSlots, 8) - (WheelStop ? 1 : 0);
-                    if (usable < 1) usable = 1;
-                    ToolStripMenuItem miAuto = new ToolStripMenuItem(Lang.T("自动（按列表顺序填）", "Auto (fill in list order)"));
-                    miAuto.Checked = (it.WheelSlot == -1);
-                    miAuto.Click += delegate { SetSlot(it, -1); };
-                    miSlot.DropDownItems.Add(miAuto);
-                    for (int k = 0; k < usable; k++)
-                    {
-                        int slot = k;
-                        ToolStripMenuItem one = new ToolStripMenuItem(Lang.T("第 ", "Slot ") + (k + 1) + Lang.T(" 格", ""));
-                        one.Checked = (it.WheelSlot == k);
-                        one.Click += delegate { SetSlot(it, slot); };
-                        miSlot.DropDownItems.Add(one);
-                    }
-                    miSlot.DropDownItems.Add(new ToolStripSeparator());
-                    ToolStripMenuItem miNoWheel = new ToolStripMenuItem(Lang.T("不放进轮盘", "Not in wheel"));
-                    miNoWheel.Checked = (it.WheelSlot == -2);
-                    miNoWheel.Click += delegate { SetSlot(it, -2); };
-                    miSlot.DropDownItems.Add(miNoWheel);
-                    m.Items.Add(miSlot);
+                    m.Items.Add(new ToolStripSeparator());
 
                     ToolStripMenuItem miRename = new ToolStripMenuItem(Lang.T("重命名", "Rename"));
                     miRename.Click += delegate { RenameItem(it); };
@@ -2206,12 +2499,67 @@ namespace SoundBoardApp
             ChangeNotifier.NotifyChange();
         }
 
+        private static string SlotText(SoundItem it)
+        {
+            if (it.WheelSlot == -2) return Lang.T("不进", "Off");
+            if (it.WheelSlot >= 0) return Lang.T("第", "") + (it.WheelSlot + 1) + Lang.T("格", "");
+            return Lang.T("自动", "Auto");
+        }
+
+        // 行内点「轮盘」格：就直接在那一格下面把格位选项平铺出来
+        private void ShowSlotMenu(SoundItem it, int cellX, int rowTop)
+        {
+            ContextMenuStrip m = new ContextMenuStrip();
+            int usable = Math.Min(WheelSlots, 8) - (WheelStop ? 1 : 0);
+            if (usable < 1) usable = 1;
+            ToolStripMenuItem miAuto = new ToolStripMenuItem(Lang.T("自动（按列表顺序填）", "Auto (fill in list order)"));
+            miAuto.Checked = (it.WheelSlot == -1);
+            miAuto.Click += delegate { SetSlot(it, -1); };
+            miAuto.Font = new Font(m.Font, FontStyle.Bold);
+            m.Items.Add(miAuto);
+            m.Items.Add(new ToolStripSeparator());
+            for (int k = 0; k < usable; k++)
+            {
+                int slot = k;
+                ToolStripMenuItem one = new ToolStripMenuItem(Lang.T("第 ", "Slot ") + (k + 1) + Lang.T(" 格", ""));
+                one.Checked = (it.WheelSlot == k);
+                one.Click += delegate { SetSlot(it, slot); };
+                m.Items.Add(one);
+            }
+            m.Items.Add(new ToolStripSeparator());
+            ToolStripMenuItem miNo = new ToolStripMenuItem(Lang.T("不放进轮盘", "Not in wheel"));
+            miNo.Checked = (it.WheelSlot == -2);
+            miNo.Click += delegate { SetSlot(it, -2); };
+            m.Items.Add(miNo);
+            DarkMenu.Apply(m);
+            m.Show(this, new Point(cellX, rowTop + RowH - 4));
+        }
+
         private void SetLimit(SoundItem it, int sec)
         {
             if (sec < 0) sec = 0;
             it.LimitSeconds = sec;
             Invalidate();
             ChangeNotifier.NotifyChange();
+        }
+
+        // 点列表里的时长格走这里：输入 0 就是完整播放
+        private void EditLimit(SoundItem it)
+        {
+            string cur = it.LimitSeconds.ToString();
+            string input = TextInputDialog.AskText(this, Lang.T("设置播放时长", "Set play length"),
+                Lang.T("只播放前几秒？（0 = 完整播放，可填小数如 1.5；当前文件长度 ", "Play only the first few seconds? (0 = play in full; decimals such as 1.5 are allowed. Current file length: ")
+                + DurationReader.Format(it.Seconds) + Lang.T("）", ")"), cur);
+            if (input == null) return;
+            input = input.Trim();
+            double dv;
+            if (!double.TryParse(input, out dv) || dv < 0 || dv > 3600)
+            {
+                MessageBox.Show(Lang.T("请输入 0 到 3600 之间的秒数。", "Enter a number of seconds between 0 and 3600."), Lang.T("播放时长", "Play length"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            SetLimit(it, (int)Math.Round(dv));
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -2642,13 +2990,32 @@ namespace SoundBoardApp
         private Label big;
         private Label hint;
 
+        // 组合键很长时逐级缩小字号，保证中间那行整串都看得见
+        private static readonly Font[] KeyFonts = new Font[]
+        {
+            Fonts.DialogKey,
+            new Font("Consolas", 16F, FontStyle.Bold),
+            new Font("Consolas", 14F, FontStyle.Bold),
+            new Font("Consolas", 12F, FontStyle.Bold),
+            new Font("Consolas", 10F, FontStyle.Bold)
+        };
+
+        private static Font PickKeyFont(string text, int maxWidth)
+        {
+            if (string.IsNullOrEmpty(text)) return Fonts.DialogKey;
+            foreach (Font f in KeyFonts)
+            {
+                if (TextMeasure.Width(text, f) <= maxWidth) return f;
+            }
+            return KeyFonts[KeyFonts.Length - 1];
+        }
+
         public HotkeyDialog(int mods, int vk)
         {
             curMods = mods;
             curVk = vk;
 
             Text = Lang.T("设置热键", "Set hotkey");
-            ClientSize = new Size(444, 254);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
@@ -2658,6 +3025,15 @@ namespace SoundBoardApp
             ForeColor = Palette.Text;
             Font = Fonts.Secondary;
             KeyPreview = true;
+
+            // 说明区有普通态和「单键」警告态两条文字，按较长的那条一次留够高度：
+            // 切换提示时窗口不跳、文字也不会被裁
+            int hintH = Math.Max(
+                TextMeasure.Height(HintTextNormal, Fonts.Secondary, 392),
+                TextMeasure.Height(HintTextPlain, Fonts.Secondary, 392));
+            if (hintH < 44) hintH = 44;
+            int btnY = 102 + hintH + 18;
+            ClientSize = new Size(444, btnY + 38 + 22);
 
             RoundedPanel bigCard = new RoundedPanel();
             bigCard.SetBounds(24, 20, 396, 68);
@@ -2677,17 +3053,17 @@ namespace SoundBoardApp
             Controls.Add(bigCard);
 
             hint = new Label();
-            hint.SetBounds(26, 102, 392, 64);
+            hint.SetBounds(26, 102, 392, hintH);
             hint.ForeColor = Palette.Dim;
             hint.BackColor = Palette.Window;
             hint.Font = Fonts.Secondary;
             Controls.Add(hint);
 
-            SoftButton cancel = MakeDlgButton(Lang.T("取消", "Cancel"), 218, 92, false);
+            SoftButton cancel = MakeDlgButton(Lang.T("取消", "Cancel"), 218, 92, false, btnY);
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
 
-            SoftButton clear = MakeDlgButton(Lang.T("清除热键", "Clear hotkey"), 24, 132, false);
+            SoftButton clear = MakeDlgButton(Lang.T("清除热键", "Clear hotkey"), 24, 132, false, btnY);
             clear.Click += delegate
             {
                 Cleared = true;
@@ -2697,7 +3073,7 @@ namespace SoundBoardApp
             };
             Controls.Add(clear);
 
-            SoftButton ok = MakeDlgButton(Lang.T("确定", "OK"), 324, 96, true);
+            SoftButton ok = MakeDlgButton(Lang.T("确定", "OK"), 324, 96, true, btnY);
             ok.Click += delegate
             {
                 Cleared = false;
@@ -2724,15 +3100,33 @@ namespace SoundBoardApp
             DarkTitle.Apply(Handle);
         }
 
-        private SoftButton MakeDlgButton(string text, int x, int w, bool primary)
+        private SoftButton MakeDlgButton(string text, int x, int w, bool primary, int y)
         {
             SoftButton b = new SoftButton();
             b.Text = text;
-            b.SetBounds(x, 194, w, 38);
+            b.SetBounds(x, y, w, 38);
             b.BackColor = Palette.Window;
             b.Primary = primary;
             b.Font = Fonts.SecondaryStrong;
             return b;
+        }
+
+        private string HintTextNormal
+        {
+            get
+            {
+                return Lang.T("直接在键盘上按下想用的组合键，然后点「确定」。\r\nEsc 取消；「清除热键」可移除已设置的键。",
+                    "Press the combo you want on the keyboard, then click OK.\r\nEsc cancels; “Clear hotkey” removes the current key.");
+            }
+        }
+
+        private string HintTextPlain
+        {
+            get
+            {
+                return Lang.T("注意：单键会成为全局热键，会占用该键在其它软件中的正常输入。\r\n建议改用 F1–F12，或加上 Ctrl / Alt 组合键。",
+                    "Note: a single key becomes a global hotkey and will swallow that key in other apps.\r\nPrefer F1–F12 or a Ctrl / Alt combo.");
+            }
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -2772,20 +3166,20 @@ namespace SoundBoardApp
             }
             else
             {
-                big.Font = Fonts.DialogKey;
                 big.Text = HotkeyUtil.Format(curMods, curVk);
+                big.Font = PickKeyFont(big.Text, 356);
             }
 
             bool plain = curMods == 0 && !(curVk >= 112 && curVk <= 123);
             if (plain && curVk != 0)
             {
                 hint.ForeColor = Palette.Warning;
-                hint.Text = Lang.T("注意：单键会成为全局热键，会占用该键在其它软件中的正常输入。\r\n建议改用 F1–F12，或加上 Ctrl / Alt 组合键。", "Note: a single key becomes a global hotkey and will swallow that key in other apps.\r\nPrefer F1–F12 or a Ctrl / Alt combo.");
+                hint.Text = HintTextPlain;
             }
             else
             {
                 hint.ForeColor = Palette.Dim;
-                hint.Text = Lang.T("直接在键盘上按下想用的组合键，然后点「确定」。\r\nEsc 取消；「清除热键」可移除已设置的键。", "Press the combo you want on the keyboard, then click OK.\r\nEsc cancels; “Clear hotkey” removes the current key.");
+                hint.Text = HintTextNormal;
             }
         }
     }
@@ -2802,7 +3196,6 @@ namespace SoundBoardApp
         private TextInputDialog(string title, string prompt, string initial)
         {
             Text = title;
-            ClientSize = new Size(440, 216);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
@@ -2813,16 +3206,23 @@ namespace SoundBoardApp
             Font = Fonts.Secondary;
             DoubleBuffered = true;
 
+            // 提示文字可能一行也可能三四行，按实际换行后的高度撑开窗口
+            int promptH = TextMeasure.Height(prompt, Fonts.Secondary, 392);
+            if (promptH < 40) promptH = 40;
+            int fieldY = 20 + promptH + 12;
+            int btnY = fieldY + 40 + 18;
+            ClientSize = new Size(440, btnY + 38 + 22);
+
             Label lbl = new Label();
             lbl.Text = prompt;
-            lbl.SetBounds(24, 20, 392, 56);
+            lbl.SetBounds(24, 20, 392, promptH);
             lbl.ForeColor = Palette.Dim;
             lbl.BackColor = Palette.Window;
             lbl.Font = Fonts.Secondary;
             Controls.Add(lbl);
 
             RoundedPanel field = new RoundedPanel();
-            field.SetBounds(24, 84, 392, 40);
+            field.SetBounds(24, fieldY, 392, 40);
             field.Radius = 10;
             field.FillColor = Palette.InputBg;
             field.BorderColor = Palette.ControlBorder;
@@ -2843,7 +3243,7 @@ namespace SoundBoardApp
 
             SoftButton ok = new SoftButton();
             ok.Text = Lang.T("确定", "OK");
-            ok.SetBounds(240, 156, 84, 38);
+            ok.SetBounds(240, btnY, 84, 38);
             ok.BackColor = Palette.Window;
             ok.Primary = true;
             ok.Click += delegate { DialogResult = DialogResult.OK; };
@@ -2851,7 +3251,7 @@ namespace SoundBoardApp
 
             SoftButton cancel = new SoftButton();
             cancel.Text = Lang.T("取消", "Cancel");
-            cancel.SetBounds(336, 156, 84, 38);
+            cancel.SetBounds(336, btnY, 84, 38);
             cancel.BackColor = Palette.Window;
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; };
             Controls.Add(cancel);
@@ -4004,12 +4404,12 @@ namespace SoundBoardApp
                 tipLine.Text = Lang.T("轮盘已关闭，设一个唤出键即可开启。", "Wheel off — set a key to turn it on.");
             else if (PadButton == 0)
                 tipLine.Text = Lang.T("长按 ", "Hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出 · ", " · ") + slotsDesc
-                    + Lang.T(" · 手柄关闭 · 右键「轮盘位置」可指定格子", " · gamepad off · right-click “Wheel slot” to place sounds");
+                    + Lang.T(" · 手柄关闭 · 点列表里的「轮盘」格可指定格子", " · gamepad off · click a “Wheel” cell in the list");
             else
                 tipLine.Text = Lang.T("长按 ", "Hold ") + HotkeyUtil.KeyName(WheelVk) + Lang.T(" 弹出 · ", " · ") + slotsDesc
                     + Lang.T(" · 手柄 ", " · ")
                     + XInput.ButtonName(PadButton) + " + " + (PadStickRight ? Lang.T("右摇杆", "Right stick") : Lang.T("左摇杆", "Left stick")) + Lang.T("选格", " to select")
-                    + Lang.T(" · 右键「轮盘位置」指定格子", " · right-click “Wheel slot” to place sounds");
+                    + Lang.T(" · 点列表里的「轮盘」格可指定格子", " · click a “Wheel” cell in the list");
             if (Lang.En) tipLine.Text = tipLine.Text.Replace(" · right-click", Environment.NewLine + "right-click");
         }
 
@@ -4358,6 +4758,7 @@ namespace SoundBoardApp
             soundList.SelectionChanged += delegate { UpdateStatusBar(); };
             soundList.DeleteRequested += delegate { RemoveSelected(); };
             soundList.HotkeyRequested += delegate { SetHotkeyForSelected(); };
+            soundList.ReorderRequested += delegate(SoundItem src, SoundItem anchor, bool after) { ReorderItem(src, anchor, after); };
 
             Panel right = new BufferedPanel();
             right.Dock = DockStyle.Fill;
@@ -4731,6 +5132,26 @@ namespace SoundBoardApp
             RefreshGroupsOnly();
         }
 
+        // 拖动排序：直接改全局 items 的顺序（保存 cfg 时就是按这个顺序写的），
+        // 轮盘里「自动」的填充顺序也跟着变。
+        private void ReorderItem(SoundItem src, SoundItem anchor, bool after)
+        {
+            if (src == null || anchor == null || src == anchor) return;
+            int from = items.IndexOf(src);
+            if (from < 0) return;
+            items.RemoveAt(from);
+            int at = items.IndexOf(anchor);
+            if (at < 0) { items.Insert(from, src); return; }
+            if (after) at++;
+            if (at < 0) at = 0;
+            if (at > items.Count) at = items.Count;
+            items.Insert(at, src);
+            RefreshAll();
+            soundList.SelectById(src.Id);
+            SetStatus(Lang.T("已移动：", "Moved: ") + src.Name);
+            SaveConfig();
+        }
+
         private void RefreshGroupsOnly()
         {
             Dictionary<string, int> counts = new Dictionary<string, int>();
@@ -5047,7 +5468,7 @@ namespace SoundBoardApp
             SaveConfig();
             RebuildTrayMenu();
 
-            string msg = Lang.T("已导入 ", "Imported ") + added + Lang.T(" 个音频到「", " audio file(s) into “") + currentGroup + Lang.T("」，选中条目后右键选「设置热键」", "”; select an entry and right-click “Set hotkey”");
+            string msg = Lang.T("已导入 ", "Imported ") + added + Lang.T(" 个音频到「", " audio file(s) into “") + currentGroup + Lang.T("」，点行内的热键徽章即可设置热键", "”; click the hotkey badge on its row");
             if (bad.Count > 0) msg += Lang.T("；已跳过不支持的文件：", "; skipped unsupported files: ") + string.Join(Lang.T("、", ", "), bad.ToArray());
             SetStatus(msg);
         }
@@ -5264,7 +5685,7 @@ namespace SoundBoardApp
                 soundList.Invalidate();
                 SetStatus(Lang.T("轮盘：已停止全部正在播放的音效", "Wheel: stopped all playing sounds"));
             }
-            else if (emptySlot) SetStatus(Lang.T("轮盘：这一格还没有安排音效（右键音效 →「轮盘位置」可指定）", "Wheel: this slot has no sound (right-click a sound → “Wheel slot”)"));
+            else if (emptySlot) SetStatus(Lang.T("轮盘：这一格还没有安排音效（点列表里的「轮盘」格指定）", "Wheel: this slot has no sound (click a “Wheel” cell in the list)"));
             else SetStatus(Lang.T("轮盘：没有选中（光标在圆心或圆外，未播放）", "Wheel: nothing selected (cursor is at the centre or outside; nothing played)"));
         }
 

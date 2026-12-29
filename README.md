@@ -9,6 +9,7 @@ Windows 上一键播放音效的小工具。自绘的“录音台”界面（深
 ## 功能
 
 - **导入本地音频**：wav / mp3 / flac / m4a / aac / wma / aiff，点「导入」或多选文件直接拖进窗口
+- **列表里直接改**：点「时长」格子设播放秒数，点「热键」键帽绑键，点「轮盘」格子选进第几格；拖动行调顺序，顶部搜索框按名字过滤
 - **每条音效独立热键**：全局生效，不挑前台程序
 - **分组**：按场景分「游戏音效」「队友语音」等，切组就换一整套音效和热键
 - **多路同播**：多条音效可以叠着响、互不打断；能单独停某一条，也能一键全停
@@ -37,7 +38,7 @@ Windows 上一键播放音效的小工具。自绘的“录音台”界面（深
 
 ![英文设置面板](screenshots/settings_en.png)
 
-演奏时，列表中的播放按钮会变成停止按钮，选中的行保持蓝色选择态；如果 Windows 关闭了显示动画，界面元素保持静态：
+演奏时，正在播放的那一行整行高亮、行首按钮变成停止；如果 Windows 关闭了显示动画，界面元素保持静态：
 
 ![播放状态](screenshots/main_playing.png)
 
@@ -47,9 +48,9 @@ Windows 上一键播放音效的小工具。自绘的“录音台”界面（深
 
 ## 快速上手
 
-1. 双击 `SoundBoard_v1.4.1.exe` 运行（也可以在 Releases 里下）。免安装，配置写在 exe 同目录的 `soundboard.cfg`；想回退时旧版本的 exe 仍可单独留着用
+1. 双击 `SoundBoard_v1.5.8.exe` 运行（也可以在 Releases 里下）。免安装，配置写在 exe 同目录的 `soundboard.cfg`；想回退时旧版本的 exe 仍可单独留着用
 2. 点「导入」选音频，或把文件直接拖进窗口；双击列表里的条目可以先试听
-3. 点列表里的「未设置」虚线圈或已绑定的热键键帽，或右键选「设置热键…」→ 按下 F1（建议用 F1–F12，或带 Ctrl / Alt 的组合键）
+3. 点列表里的「未设置」虚线圈或已绑定的热键键帽 → 按下 F1（建议用 F1–F12，或带 Ctrl / Alt 的组合键）
 4. 想用轮盘：点「设置」→ 点「唤出键」→ 按一个不常用的键（默认是长按 Alt）
 
 ## 运行环境
@@ -73,7 +74,7 @@ Windows 上一键播放音效的小工具。自绘的“录音台”界面（深
 - 全局热键：`RegisterHotKey` + `MOD_NOREPEAT`
 - 轮盘：`WH_KEYBOARD_LL` 只观察不拦截 + 不抢焦点的置顶窗口 + 35ms 轮询光标命中的扇区
 - 主题：一张语义色表给每个色键配深、浅两个值，切换时按语义把各窗口控件的颜色重新对上，不用重建界面
-- 产物约 619 KB，单个 exe
+- 产物约 624 KB，单个 exe
 
 ## 自行编译
 
@@ -81,7 +82,7 @@ Windows 上一键播放音效的小工具。自绘的“录音台”界面（深
 # 1. 准备 NAudio 1.8.5 的 NAudio.dll（NuGet 包 NAudio 1.8.5 → lib/net35/NAudio.dll）
 # 2. 用系统自带的 csc 编译，不需要装 Visual Studio
 csc /target:winexe /optimize+ /codepage:65001 `
-    /out:SoundBoard_v1.4.1.exe `
+    /out:SoundBoard_v1.5.8.exe `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     /r:NAudio.dll /resource:NAudio.dll,NAudio.dll `
     SoundBoard.cs

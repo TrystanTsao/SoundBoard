@@ -9,6 +9,7 @@ A tiny desktop soundboard: a fully owner-drawn studio-deck UI (dark / light / fo
 ## Features
 
 - **Import local audio**: wav / mp3 / flac / m4a / aac / wma / aiff — use the Import button or just drag files into the window
+- **Edit right in the list**: click the Length cell to cap play time, click the Hotkey keycap to bind a key, click the Wheel cell to pick a slice; drag rows to reorder, and filter by name with the search box
 - **Per-sound global hotkey**: works system-wide, regardless of which app has focus
 - **Groups**: keep separate sets for different situations (game sounds, voice lines, …); switching a group switches the whole set of sounds and hotkeys
 - **Play several at once**: sounds layer over each other without cutting in; stop any single sound, or stop everything with one key
@@ -37,7 +38,7 @@ The interface switches between Chinese and English (Settings → Language, pick 
 
 ![Chinese settings](screenshots/settings.png)
 
-While a sound is playing, its play button turns into a stop button and the selected row stays blue. If Windows animations are disabled, the interface stays static:
+While a sound is playing, that row lights up and its play button turns into a stop button. If Windows animations are disabled, the interface stays static:
 
 ![Playing state](screenshots/main_playing_en.png)
 
@@ -47,9 +48,9 @@ Light theme (Settings → Theme → Light) — the same UI with a different pale
 
 ## Quick start
 
-1. Double-click `SoundBoard_v1.4.1.exe` (or grab it from Releases). Portable — settings are stored next to the exe in `soundboard.cfg`; older builds still work if you want to roll back
+1. Double-click `SoundBoard_v1.5.8.exe` (or grab it from Releases). Portable — settings are stored next to the exe in `soundboard.cfg`; older builds still work if you want to roll back
 2. Click **Import** (or drag audio files into the window); double-click a row to preview it
-3. Click a dashed **Not set** badge or an existing hotkey keycap in the list, or right-click → **Set hotkey…** → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
+3. Click a dashed **Not set** badge or an existing hotkey keycap in the list → press F1 (F1–F12 or a Ctrl/Alt combo is recommended)
 4. For the wheel: open **Settings** → click the **Wheel key** field → press a key you rarely use (default is hold Alt)
 
 ## Requirements
@@ -73,7 +74,7 @@ Light theme (Settings → Theme → Light) — the same UI with a different pale
 - Global hotkeys through `RegisterHotKey` with `MOD_NOREPEAT`
 - The wheel uses a `WH_KEYBOARD_LL` hook that only observes (never blocks), a topmost non-activating window, and a 35 ms poll of which slice the cursor is over
 - Theming: one semantic color table holds a dark and a light value per key; switching maps every window and control back onto the new table instead of rebuilding the UI
-- Output is a single ~619 KB exe
+- Output is a single ~624 KB exe
 
 ## Building from source
 
@@ -81,7 +82,7 @@ Light theme (Settings → Theme → Light) — the same UI with a different pale
 # 1. Get NAudio.dll from the NAudio 1.8.5 NuGet package (lib/net35/NAudio.dll)
 # 2. Compile with the csc that ships with Windows — Visual Studio is not required
 csc /target:winexe /optimize+ /codepage:65001 `
-    /out:SoundBoard_v1.4.1.exe `
+    /out:SoundBoard_v1.5.8.exe `
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
     /r:NAudio.dll /resource:NAudio.dll,NAudio.dll `
     SoundBoard.cs
